@@ -1,4 +1,4 @@
-# PROBEAR Bridge 0.1.2
+# PROBEAR Bridge 0.1.3
 
 Observer + paper trading research MVP. Chrome/Opera GX. Local-only; no financial execution.
 
@@ -26,3 +26,6 @@ Open panel 05 and enter a newly issued PAT privately. Do not paste it in chat or
 
 ## Observer tab recovery (0.1.2)
 Open the dashboard from any tab. A single authorized Bear Bot tab is detected automatically; if several are open, choose one explicitly. No additional browser permissions. Reload Bear Bot after updating the extension. Account labels are observations, not authentication. Unknown market and indicators remain unknown until DOM validation.
+
+## Observer recovery (0.1.3)
+Adds scripting permission for reinjecting bundled read-only scripts into the authorized Bear Bot tab when the message receiver is missing. No clicks or execution. Recheck site access if reinjection fails. Entry-gate text is captured separately from score; unknown remains null.

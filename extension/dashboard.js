@@ -23,7 +23,7 @@ async function capture(){
  if(busy)return;busy=true;
  try{
   const tab=await resolveTab();
-  const snap=await chrome.tabs.sendMessage(tab,{type:'PROBEAR_SNAPSHOT'});
+  const snap=await ProBearRecovery.read(chrome,tab,ProBearTabs.isBear);
   if(!snap)throw Error('Sem resposta do leitor. Recarregue a página Bear Bot.');
   if(snap.version===null&&snap.score===null&&snap.buttons.length===0)throw Error('Abra o módulo Ultra ou Differ na aba selecionada.');
   lastSnapshot=snap;show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
