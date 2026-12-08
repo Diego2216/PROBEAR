@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),M=root.ProBearMarkets;
 let state=M.create(),observed=null,socket=null,connected=false,openedAt=0,desired=false,timer=null,retries=0,lastPing=0,sequence=0;
 const timeline=[];const log=(type,details={})=>{timeline.push({at:new Date().toISOString(),type,...details});if(timeline.length>500)timeline.shift();};
 function capture(snapshot){
- const next=M.context(snapshot),old=observed;
+ const age=Date.now()-Date.parse(snapshot?.observedAt);const next=Number.isFinite(age)&&age>=0&&age<=4000?M.context(snapshot):null,old=observed;
  if(!next){if(old)log('observer_unavailable');observed=null;render();return;}
  const at=performance.now(),changes=M.change(old,next);
  if(changes.length)log('context_change',{changes});
@@ -54,5 +54,5 @@ function render(){
 $('multiStart').onclick=start;$('multiStop').onclick=()=>stop();$('multiSymbol').onchange=render;
 $('multiExport').onclick=()=>{const data={scope:'observational-only',externalExecution:false,overview:M.view(state,observed,performance.now(),connected),timeline:timeline.slice()};const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='probear-multi-market.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 setInterval(()=>{const now=performance.now();if(socket){if(!connected&&now-openedAt>10000){retry('connection_timeout');return;}if(connected){const ticks=Object.values(state).map(x=>x.tick?.receivedAt??openedAt);if(now-Math.max(...ticks)>15000){retry('no_ticks');return;}if(now-lastPing>=30000){lastPing=now;try{socket.send(JSON.stringify({ping:1}));}catch{retry('ping_send');return;}}}}render();},1000);
-root.ProBearMultiUI={capture,stop};render();
+$('labEmergency').addEventListener('click',()=>stop('emergency'));root.ProBearMultiUI={capture,stop};render();
 })(globalThis);
