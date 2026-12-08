@@ -438,6 +438,41 @@ function scopedVision(r,doc){
  r.visionDiagnostic=diag;return r;
 }
 
-const api={extract,digit,outcome,visibleAnalysis,enrichDOM,percentAfterLabel,panelGate,uniqueValue,fold,safeStyle,visualCandidate,metricRow,displayedRate,metricStructure,structuralMetric,freshness,metricNeighborhood,retryDelay,contextDifference,isPong,metricLabelKey,metricLeafPercent,metricAnchorScan,pingTiming,patternSectionCandidate,patternGeometryCandidate,focusedPattern,metricDisplayCandidate,metricDisplayText};
+
+// Observational only: independently scoped market cards and displayed ranking, never a selection rule.
+const marketIds=['R_100','R_75','R_50','R_25','R_10','RDBEAR','RDBULL'];
+function marketLabel(v){const f=fold(v);const m=f.match(/^(?:indice de )?volatilidade (100|75|50|25|10)$/);return m?'R_'+m[1]:/^bear market(?: index)?$/.test(f)?'RDBEAR':/^bull market(?: index)?$/.test(f)?'RDBULL':null;}
+function marketOverview(text,snapshot={}){
+ const t=vn(text),m=t.match(/IA CROSS.MARKET\s*[—–-]\s*SCORE DE OPORTUNIDADE/i);
+ const rows=Object.fromEntries(marketIds.map(id=>[id,{symbol:id,quote:null,cardScore:null,rank:null,rankScore:null,source:'unknown'}]));
+ const seen=new Map();
+ const label='(?:Índice de )?Volatilidade (?:100|75|50|25|10)(?!\\d)|Bear Market(?: Index)?|Bull Market(?: Index)?';
+ if(m){
+  const cards=t.slice(m.index+m[0].length).split(/Distribuição dos últimos ticks|Análise do mercado ativo|Últimas operações|Top oportunidades/i)[0];
+  const hits=[...cards.matchAll(new RegExp(label,'gi'))];
+  for(let i=0;i<hits.length;i++){
+   const x=hits[i],id=marketLabel(x[0]);if(!id)continue;
+   const body=cards.slice(x.index+x[0].length,hits[i+1]?.index??cards.length);
+   const q=body.match(/Último\s*:\s*(\d+(?:[.,]\d+)?)(?![\d.,])/i);
+   const s=body.match(/^\s*(\d{1,3})\s*(?:[%✓✔★☆●○🔴🟢\s–—-]*)(?:COMPRA FORTE|COMPRA|NEUTRO|EVITAR|VENDA FORTE|VENDA)\b/i);
+   if(!q)continue;
+   const val={quote:q[1].replace(',','.'),cardScore:s&&Number(s[1])<=100?Number(s[1]):null};
+   if(seen.has(id)&&JSON.stringify(seen.get(id))!==JSON.stringify(val))seen.set(id,null);else if(!seen.has(id))seen.set(id,val);
+  }
+ }
+ for(const [id,v] of seen)if(v)Object.assign(rows[id],v,{source:'card-text-candidate'});
+ const rank=t.match(/Top oportunidades/i),ranked=new Map();
+ if(rank){
+  const section=t.slice(rank.index+rank[0].length).split(/Histórico de logs|Últimas operações/i)[0];
+  const re=new RegExp('(?:^|\\s)([1-7])\\s*[º°]\\s*('+label+')\\s+(\\d{1,3})(?![\\d.,])','gi');
+  for(const a of section.matchAll(re)){const id=marketLabel(a[2]),n=Number(a[3]);if(!id||n>100)continue;const v={rank:Number(a[1]),rankScore:n};if(ranked.has(id)&&JSON.stringify(ranked.get(id))!==JSON.stringify(v))ranked.set(id,null);else if(!ranked.has(id))ranked.set(id,v);}
+  for(const [id,v] of ranked)if(v&&[...ranked.values()].filter(x=>x?.rank===v.rank).length===1)Object.assign(rows[id],v);
+ }
+ const strong=marketIds.includes(snapshot.market)?snapshot.market:null,candidate=marketIds.includes(snapshot.visualSelection?.market)?snapshot.visualSelection.market:null;
+ const conflict=snapshot.visionDiagnostic?.selection?.market?.conflict===true||(strong&&candidate&&strong!==candidate);
+ return {scope:'observational-candidates-only',focus:conflict?null:strong||candidate,focusSource:conflict?'conflict':strong?'reader':candidate?'css-candidate':'unknown',rows:Object.values(rows),note:'Ranking, foco e gate são independentes. Sem sinal operacional.'};
+}
+
+const api={marketOverview,marketIds,extract,digit,outcome,visibleAnalysis,enrichDOM,percentAfterLabel,panelGate,uniqueValue,fold,safeStyle,visualCandidate,metricRow,displayedRate,metricStructure,structuralMetric,freshness,metricNeighborhood,retryDelay,contextDifference,isPong,metricLabelKey,metricLeafPercent,metricAnchorScan,pingTiming,patternSectionCandidate,patternGeometryCandidate,focusedPattern,metricDisplayCandidate,metricDisplayText};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ProBear=api;
 })(globalThis);
