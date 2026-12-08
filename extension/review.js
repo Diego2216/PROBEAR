@@ -52,5 +52,25 @@ function selfCheck(){
  ];
  return {scope:'synthetic-local-fixtures-only',passed:checks.filter(x=>x[1]).length,total:checks.length,checks:checks.map(([name,passed])=>({name,passed})),note:'Não testa execução externa, não autentica conta, não envia comandos.'};
 }
-const api={distribution,review,mockStep,selfCheck};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ProBearReview=api;
+
+function researchContext(s,c,now){
+ if(!s||s.account!=='demo_or_simulation')return 'Rótulo DEMO/virtual ausente';
+ if(!c||!Number.isFinite(now))return 'Configuração ausente';
+ const at=Date.parse(s.observedAt);
+ if(!Number.isFinite(at)||at>now||now-at>4000)return 'Observer desatualizado ou relógio divergente';
+ for(const [k,v] of [['market','symbol'],['strategy','kind'],['barrier','barrier']]){
+  if(s.visionDiagnostic?.selection?.[k]?.conflict===true)return 'Conflito de leitura: '+k;
+  const actual=s[k],candidate=s.visualSelection?.[k];
+  if((actual!=null&&actual!==c[v])||(candidate!=null&&candidate!==c[v]))return 'Contexto divergente: '+k;
+  if(actual==null&&candidate==null)return 'Contexto não identificado: '+k;
+ }
+ return null;
+}
+function exitContext(p,t,now){
+ if(!p||!t||t.symbol!==p.entry.symbol||t.seq!==p.entry.seq+1||!Number.isFinite(t.epoch)||t.epoch<=p.entry.epoch)return 'Sequência de ticks interrompida';
+ if(!Number.isFinite(now)||!Number.isFinite(t.receivedAt)||t.receivedAt<p.timing.decisionAt||t.receivedAt>now||now-t.receivedAt>4000||now-p.entry.receivedAt>10000)return 'Amostra expirada ou relógio divergente';
+ return null;
+}
+
+const api={distribution,review,mockStep,selfCheck,researchContext,exitContext};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ProBearReview=api;
 })(globalThis);
