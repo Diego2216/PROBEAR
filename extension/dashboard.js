@@ -69,7 +69,7 @@ function openPublicFeed(){
    const result=ProBear.outcome(pending.kind,pending.barrier,d);add({type:'paper_result',data:{...pending,exit:latest,result}});pending=null;show('paperStatus','Observação concluída: '+result+' (virtual).');
   }
  };
- ws.onerror=()=>{if(socket===ws){feedEvent('socket_error');resetFeed();show('feedStatus','Erro de conexão');}};
+ ws.onerror=()=>{if(socket===ws)scheduleRetry('socket_error');};
  ws.onclose=e=>{if(socket===ws)scheduleRetry('socket_closed',Number.isInteger(e.code)?e.code:null);};
 }
 setInterval(()=>{const now=Date.now(),mono=performance.now();const status=ProBear.freshness(now,lastObserverAt,3000);show('dataFreshness','Observer: '+(!watch?'manual/parado':status==='fresh'?'atual':status==='stale'?'desatualizado':'sem leitura')+' · Feed: '+(!socket?'offline':ProBear.freshness(mono,lastTickAt,5000)==='fresh'?'atual':'aguardando/desatualizado'));if(watch&&status==='stale'){ProBearLab.invalidate('Observer desatualizado');clearObserver('Leitura expirada — aguardando nova captura');}if(!socket)return;const age=mono-(lastTickAt||feedOpenedAt);if(age>10000){scheduleRetry('watchdog_timeout');return;}if(socket.readyState!==WebSocket.OPEN)return;if(pingPending&&mono-pingPending.at>15000){scheduleRetry('ping_timeout');return;}if(!pingPending&&mono-lastPingAt>=30000){const timing=ProBear.pingTiming(mono,lastPingAt);lastPingAt=mono;pingPending={id:++pingId,at:mono};add({type:'feed_ping',id:pingId,...timing,clock:'monotonic',visibility:document.visibilityState==='hidden'?'hidden':'visible'});try{socket.send(JSON.stringify({ping:1,req_id:pingId}));}catch{scheduleRetry('ping_send_error');}}},1000);
@@ -88,7 +88,7 @@ $('clear').onclick=()=>{if(confirm('Excluir o histórico local?')){pending=null;
 
 $('replayFile').addEventListener('change',async()=>{
  const file=$('replayFile').files?.[0];if(!file)return;
- $('replayFile').disabled=true;show('replayResult','Validando arquivo local...');show('reviewResult','Validando...');
+ $('replayFile').disabled=true;show('replayResult','Validando arquivo local...');show('reviewResult','Validando...');show('cohortResult','Validando...');
  try{
   if(file.size>64*1024*1024)throw Error('Arquivo acima de 64 MiB');
   const data=JSON.parse(await file.text());
@@ -96,7 +96,8 @@ $('replayFile').addEventListener('change',async()=>{
   show('replayResult',JSON.stringify(result,null,2));
  releaseReplay=result;renderRelease();
   show('reviewResult',JSON.stringify(ProBearReview.review(data,ProBear,ProBearShadow,ProBearIntelligence),null,2));
- }catch{releaseReplay=null;renderRelease();show('replayResult','Arquivo inválido, acima do limite ou incompatível. Use um JSON exportado pelo Shadow.');show('reviewResult','Análise indisponível.');}
+  show('cohortResult',JSON.stringify(ProBearResearch.review(data,ProBear,ProBearShadow,ProBearIntelligence),null,2));
+ }catch{releaseReplay=null;renderRelease();show('replayResult','Arquivo inválido, acima do limite ou incompatível. Use um JSON exportado pelo Shadow.');show('reviewResult','Análise indisponível.');show('cohortResult','Coortes indisponíveis.');}
  finally{$('replayFile').value='';$('replayFile').disabled=false;}
 });
 
@@ -112,3 +113,5 @@ $('auditImport').addEventListener('change',async()=>{
  finally{$('auditImport').value='';$('auditImport').disabled=false;renderRelease();}
 });
 renderRelease();
+
+$('scenarioCalculate').onclick=()=>{try{const values=['scenarioN','scenarioWins','scenarioStake','scenarioReturn'].map(id=>$(id).value.trim());if(values.some(x=>!x))throw Error('Preencha todos os campos');const [n,wins,stake,percent]=values.map(Number);show('scenarioResult',JSON.stringify(ProBearResearch.hypothetical({n,wins,stake,netReturn:percent/100}),null,2));}catch(e){show('scenarioResult',String(e.message||e));}};
