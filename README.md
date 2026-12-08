@@ -1,4 +1,4 @@
-# PROBEAR Bridge 0.1.1
+# PROBEAR Bridge 0.1.2
 
 Observer + paper trading research MVP. Chrome/Opera GX. Local-only; no financial execution.
 
@@ -23,3 +23,6 @@ See docs/HOMOLOGACAO.md. Public endpoint: https://developers.deriv.com/docs/opti
 
 ## DEMO lookup (0.1.1)
 Open panel 05 and enter a newly issued PAT privately. Do not paste it in chat or GitHub. The input clears immediately; no token is stored or exported. Results are a snapshot, not a live authenticated session. Run `node --test tests/demo-account.test.cjs`.
+
+## Observer tab recovery (0.1.2)
+Open the dashboard from any tab. A single authorized Bear Bot tab is detected automatically; if several are open, choose one explicitly. No additional browser permissions. Reload Bear Bot after updating the extension. Account labels are observations, not authentication. Unknown market and indicators remain unknown until DOM validation.

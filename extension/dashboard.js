@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const tab=Number(new URLSearchParams(location.search).get('tab'));
+let preferredTab=Number(new URLSearchParams(location.search).get('tab'));
 let watch=null,socket=null,history=[],lastSnapshot=null,latest=null,pending=null,seq=0,digits=[],lastCapture='',busy=false;
 const key='probear-audit-v1';
 const show=(id,text)=>$(id).textContent=text;
@@ -8,16 +8,28 @@ function render(){show('count',history.length+' registros');show('history',JSON.
 let writes=Promise.resolve();
 function save(){const copy=history.slice();writes=writes.catch(()=>{}).then(()=>chrome.storage.local.set({[key]:copy})).catch(()=>show('count','Falha ao salvar localmente'));}
 function add(event){history.push({at:new Date().toISOString(),...event});history=history.slice(-500);save();render();}
+async function resolveTab(){
+ const available=await chrome.tabs.query({url:['https://bearbotpro.com.br/*','https://www.bearbotpro.com.br/*']});
+ const result=ProBearTabs.choose(available,preferredTab);
+ const select=$('bearTab');select.replaceChildren();
+ const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=result.tabs.length?'Selecione uma aba':'Nenhuma aba Bear Bot disponível';select.append(placeholder);
+ for(const t of result.tabs){const o=document.createElement('option');o.value=String(t.id);o.textContent='Bear Bot • aba '+t.id;select.append(o);}
+ select.value=result.id===null?'':String(result.id);
+ if(result.id===null)throw Error(result.tabs.length?'Mais de uma aba Bear Bot aberta. Selecione a aba desejada.':'Abra o Bear Bot Pro e faça login.');
+ return result.id;
+}
+$('bearTab').onchange=()=>{preferredTab=Number($('bearTab').value);lastSnapshot=null;lastCapture='';capture();};
 async function capture(){
  if(busy)return;busy=true;
  try{
-  if(!Number.isInteger(tab)||tab<=0)throw Error('Abra o Bear Bot e clique no ícone da extensão.');
+  const tab=await resolveTab();
   const snap=await chrome.tabs.sendMessage(tab,{type:'PROBEAR_SNAPSHOT'});
   if(!snap)throw Error('Sem resposta do leitor. Recarregue a página Bear Bot.');
+  if(snap.version===null&&snap.score===null&&snap.buttons.length===0)throw Error('Abra o módulo Ultra ou Differ na aba selecionada.');
   lastSnapshot=snap;show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
   const target=$('observed');target.replaceChildren();
   for(const [k,v] of Object.entries(snap)){if(k==='observedAt')continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v===null?'Não identificado':Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':String(v);target.append(dt,dd);}
-  const fingerprint=JSON.stringify({...snap,observedAt:undefined});if(fingerprint!==lastCapture){lastCapture=fingerprint;add({type:'bear_snapshot',data:snap});}
+  const fingerprint=JSON.stringify({tab,...snap,observedAt:undefined});if(fingerprint!==lastCapture){lastCapture=fingerprint;add({type:'bear_snapshot',data:snap});}
  }catch(e){lastSnapshot=null;$('observed').replaceChildren();show('observerStatus',String(e.message||e));}finally{busy=false;}
 }
 $('capture').onclick=capture;
