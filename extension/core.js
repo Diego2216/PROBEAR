@@ -284,7 +284,7 @@ function patternSectionCandidate(text){
  return {value:v,reason:'ordered-four-labels'};
 }
 function patternGeometryCandidate(doc,panel){
- if(!panel)return {value:null,reason:'no-unique-panel',labels:0};
+ if(!panel||typeof panel.querySelectorAll!=='function')return {value:null,reason:'no-unique-panel',labels:0};
  const nodes=Array.from(panel.querySelectorAll('*')).slice(0,3500);
  const rect=e=>e.getBoundingClientRect?.();
  const visibleNodes=nodes.filter(e=>metricVisible(e,doc));
@@ -305,6 +305,23 @@ function focusedPattern(doc,panel,anchor){
  return {value:!conflict?uniqueValue(values):null,conflict,sources:{section,geometry,anchor:anchor?.value??null}};
 }
 
+
+function metricDisplayCandidate(field,panelFound){
+ const a=field?.anchor,f=field?.focused,valid=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
+ if(!panelFound)return {value:null,status:'no-panel'};
+ if(a?.ambiguous||field?.structural?.ambiguous||f?.conflict)return {value:null,status:'conflict'};
+ if(!a||a.localLabels!==1||a.globalHeadingCount!==1||a.candidateCount!==1||!valid(a.value))return {value:null,status:'unknown'};
+ if(!Array.isArray(a.evidence)||a.evidence.length!==1||a.evidence[0].ambiguous!==false||!Array.isArray(a.evidence[0].percentages)||a.evidence[0].percentages.length!==1||a.evidence[0].percentages[0]!==a.value)return {value:null,status:'unknown'};
+ if([field.value,field.structural?.value,f?.value].filter(valid).some(v=>v!==a.value))return {value:null,status:'conflict'};
+ return {value:a.value,status:'anchor-candidate'};
+}
+function metricDisplayText(field,value){
+ if(field?.status==='conflict')return 'Divergência de leitura';
+ if(typeof value==='number'&&Number.isFinite(value))return String(value)+'%';
+ if(field?.status==='anchor-candidate'&&typeof field.value==='number')return String(field.value)+'% (candidato)';
+ return 'Não identificado';
+}
+
 function scopedVision(r,doc){
  const nodes=Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,h6,section,article,header,main,[role=heading],span,div,p,label,small,strong,b,button,[role=button],a,li,td,dt,dd')).filter(visible).slice(0,3500);
  const names=Object.values(fieldNames);
@@ -319,7 +336,7 @@ function scopedVision(r,doc){
  }
  // Nested duplicate heading elements are harmless if they identify the same panel.
  const panel=panels.length&&panels.every(e=>e===panels[0])?panels[0]:null;
- const diag={schema:7,panelFound:!!panel,headingCount:headings.length,panelCandidates:new Set(panels).size,fields:{},gate:{labelCount:0,state:null},selection:{}};
+ const diag={schema:8,panelFound:!!panel,headingCount:headings.length,panelCandidates:new Set(panels).size,fields:{},gate:{labelCount:0,state:null},selection:{}};
  const scoped=panel?nodes.filter(e=>panel.contains(e)):nodes;
  const anchors=metricAnchorScan(doc,panel);
  for(const [key,name] of Object.entries(fieldNames)){
@@ -416,9 +433,11 @@ function scopedVision(r,doc){
  r.visualSelection=Object.fromEntries(Object.entries(diag.selection).map(([k,x])=>[k,x.visualCandidate??null]));
  r.displayedMarketRate=displayedRate(r.theoretical,r.deviationPP);
  r.visionQuality.visualCandidates=Object.entries(r.visualSelection).filter(([k,v])=>v!==null&&r[k]==null).length;
+ r.metricCandidates=Object.fromEntries(Object.entries(diag.fields).map(([k,f])=>[k,metricDisplayCandidate(f,diag.panelFound)]));
+ r.visionQuality.metricCandidates=Object.entries(r.metricCandidates).filter(([k,x])=>x.status==='anchor-candidate'&&r[k]==null).length;
  r.visionDiagnostic=diag;return r;
 }
 
-const api={extract,digit,outcome,visibleAnalysis,enrichDOM,percentAfterLabel,panelGate,uniqueValue,fold,safeStyle,visualCandidate,metricRow,displayedRate,metricStructure,structuralMetric,freshness,metricNeighborhood,retryDelay,contextDifference,isPong,metricLabelKey,metricLeafPercent,metricAnchorScan,pingTiming,patternSectionCandidate,patternGeometryCandidate,focusedPattern};
+const api={extract,digit,outcome,visibleAnalysis,enrichDOM,percentAfterLabel,panelGate,uniqueValue,fold,safeStyle,visualCandidate,metricRow,displayedRate,metricStructure,structuralMetric,freshness,metricNeighborhood,retryDelay,contextDifference,isPong,metricLabelKey,metricLeafPercent,metricAnchorScan,pingTiming,patternSectionCandidate,patternGeometryCandidate,focusedPattern,metricDisplayCandidate,metricDisplayText};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ProBear=api;
 })(globalThis);
