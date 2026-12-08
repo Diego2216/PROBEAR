@@ -9,7 +9,7 @@ let feedOpenedAt=0,lastTickAt=0,lastObserverAt=0,feedState='disconnected',lastFe
 const show=(id,text)=>$(id).textContent=text;
 function feedEvent(state,code=null){feedState=state;const fingerprint=state+':'+code;const now=Date.now();if(fingerprint===lastFeedEvent&&now-lastFeedEventAt<15000)return;lastFeedEvent=fingerprint;lastFeedEventAt=now;add({type:'feed_state',state,code,symbol:$('symbol').value});}
 function checkContext(snap){const fields=ProBear.contextDifference(snap,{symbol:$('symbol').value,kind:$('kind').value,barrier:$('barrier').value===''?null:Number($('barrier').value)});show('contextStatus',fields.length?'Divergência: '+fields.join(', ')+' — confira as seleções.':snap?'Sem divergência conhecida (CSS é inferência).':'Sem leitura para comparar');if(fields.length)ProBearLab.invalidate('Divergência de configuração observada');return fields.length===0;}
-function clearObserver(reason){lastSnapshot=null;lastObserverAt=0;lastCapture='';checkContext(null);$('observed').replaceChildren();$('marketQuotes').replaceChildren();show('visionQuality','Vision: sem leitura válida');show('visionDetailsText','Sem leitura válida');show('observerStatus',reason);}
+function clearObserver(reason){ProBearMultiUI.capture(null);lastSnapshot=null;lastObserverAt=0;lastCapture='';checkContext(null);$('observed').replaceChildren();$('marketQuotes').replaceChildren();show('visionQuality','Vision: sem leitura válida');show('visionDetailsText','Sem leitura válida');show('observerStatus',reason);}
 function render(){show('count',history.length+' registros');show('history',JSON.stringify(history.slice(-12).reverse(),null,2));}
 let writes=Promise.resolve();
 function save(){const copy=history.slice();writes=writes.catch(()=>{}).then(()=>chrome.storage.local.set({[key]:copy})).catch(()=>show('count','Falha ao salvar localmente'));}
@@ -24,7 +24,7 @@ async function resolveTab(){
  if(result.id===null)throw Error(result.tabs.length?'Mais de uma aba Bear Bot aberta. Selecione a aba desejada.':'Abra o Bear Bot Pro e faça login.');
  return result.id;
 }
-$('bearTab').onchange=()=>{captureGeneration++;ProBearLab.invalidate('Aba observada alterada');preferredTab=Number($('bearTab').value);lastSnapshot=null;lastCapture='';capture();};
+$('bearTab').onchange=()=>{captureGeneration++;ProBearLab.invalidate('Aba observada alterada');preferredTab=Number($('bearTab').value);lastSnapshot=null;lastCapture='';ProBearMultiUI.capture(null);capture();};
 async function capture(){
  if(busy)return;busy=true;const generation=captureGeneration;
  try{
@@ -32,9 +32,9 @@ async function capture(){
   const snap=await ProBearRecovery.read(chrome,tab,ProBearTabs.isBear);if(generation!==captureGeneration)return;
   if(!snap)throw Error('Sem resposta do leitor. Recarregue a página Bear Bot.');
   if(snap.version===null&&snap.score===null&&snap.buttons.length===0)throw Error('Abra o módulo Ultra ou Differ na aba selecionada.');
-  lastSnapshot=snap;lastObserverAt=Date.parse(snap.observedAt);if(checkContext(snap)&&watch)ProBearLab.observe(snap,latest,recentTicks);show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
+  lastSnapshot=snap;lastObserverAt=Date.parse(snap.observedAt);ProBearMultiUI.capture(snap);if(checkContext(snap)&&watch)ProBearLab.observe(snap,latest,recentTicks);show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
   const target=$('observed');target.replaceChildren();
-  for(const [k,v] of Object.entries(snap)){if(['observedAt','visionDiagnostic','visionQuality','quotes','visualSelection','metricCandidates'].includes(k))continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=({pressure:'Pressão de Perdedores',pattern:'Força do Padrão A→B',virtualLoss:'Progresso Loss Virtual',cross:'Sincronia Cross-Market'})[k]||k;dd.textContent=['pressure','pattern','virtualLoss','cross'].includes(k)?ProBear.metricDisplayText(snap.metricCandidates?.[k],v):v===null?(snap.visualSelection?.[k]!=null?String(snap.visualSelection[k])+' (candidato CSS)':'Não identificado'):Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':typeof v==='object'?JSON.stringify(v):String(v);target.append(dt,dd);}
+  for(const [k,v] of Object.entries(snap)){if(['observedAt','visionDiagnostic','visionQuality','quotes','visualSelection','metricCandidates','multiMarket'].includes(k))continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=({pressure:'Pressão de Perdedores',pattern:'Força do Padrão A→B',virtualLoss:'Progresso Loss Virtual',cross:'Sincronia Cross-Market'})[k]||k;dd.textContent=['pressure','pattern','virtualLoss','cross'].includes(k)?ProBear.metricDisplayText(snap.metricCandidates?.[k],v):v===null?(snap.visualSelection?.[k]!=null?String(snap.visualSelection[k])+' (candidato CSS)':'Não identificado'):Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':typeof v==='object'?JSON.stringify(v):String(v);target.append(dt,dd);}
   show('visionQuality',snap.visionQuality?'Vision: '+snap.visionQuality.identified+'/'+snap.visionQuality.total+' confirmados pelo leitor • '+(snap.visionQuality.visualCandidates||0)+' CSS • '+(snap.visionQuality.metricCandidates||0)+' percentuais candidatos':'Vision: leitor anterior; recarregue Bear Bot');
   const quoteBox=$('marketQuotes');quoteBox.replaceChildren();for(const [symbol,quote] of Object.entries(snap.quotes||{})){const x=document.createElement('span');x.textContent=symbol+' · '+(quote??'—');quoteBox.append(x);}
   show('visionDetailsText',JSON.stringify(snap.visionDiagnostic||{status:'Leitor anterior ou sem diagnóstico'},null,2));
@@ -43,7 +43,7 @@ async function capture(){
 }
 $('capture').onclick=capture;
 $('visionExport').onclick=()=>{const data=history.filter(e=>e.type==='bear_snapshot'&&e.data?.visionDiagnostic).slice(-100).map(e=>({at:e.at,version:e.data.version,quality:e.data.visionQuality,diagnostic:e.data.visionDiagnostic}));const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='probear-vision.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
-$('watch').onclick=()=>{if(watch){captureGeneration++;ProBearLab.invalidate('Observer pausado');clearInterval(watch);watch=null;show('watch','Iniciar observação (1s)');show('observerStatus','Observação parada — última leitura histórica');}else{capture();watch=setInterval(capture,1000);show('watch','Parar observação');}};
+$('watch').onclick=()=>{if(watch){captureGeneration++;ProBearLab.invalidate('Observer pausado');ProBearMultiUI.capture(null);clearInterval(watch);watch=null;show('watch','Iniciar observação (1s)');show('observerStatus','Observação parada — última leitura histórica');}else{capture();watch=setInterval(capture,1000);show('watch','Parar observação');}};
 function resetFeed(){ProBearLab.invalidate('Feed interrompido ou alterado');recentTicks=[];latest=null;digits=[];show('tick','Sem dados');$('digits').replaceChildren();if(pending){add({type:'paper_cancelled',reason:'feed interrupted',data:pending});pending=null;show('paperStatus','Observação cancelada por interrupção.');}}
 function closeSocket(){const old=socket;socket=null;feedOpenedAt=0;lastTickAt=0;lastPingAt=0;pingPending=null;if(old)try{old.close();}catch{}resetFeed();}
 function disconnect(reason='manual'){wantsFeed=false;if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null;}closeSocket();show('feedStatus','Desconectado');feedEvent(reason);}
