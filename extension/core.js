@@ -93,103 +93,122 @@ function panelGate(text){
  if(/^(?:entrada liberada|pode entrar|entrar agora)(?:\s*[!:.])?$/i.test(t))return 'open_label';
  return null;
 }
+
+function fold(text){return vn(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}%]+/gu,' ').trim();}
+const fieldNames={pressure:'pressao de perdedores',pattern:'forca do padrao a b',virtualLoss:'progresso loss virtual',cross:'sincronia cross market'};
+const fieldAliases={...fieldNames,cross:'sincronia cross market'};
+function labelIs(text,name){const f=fold(text);return f===name||f===name+' i';}
+function safeStyle(e,doc){
+ const style=doc.defaultView?.getComputedStyle?.(e);if(!style)return null;
+ const color=x=>/^(?:rgba?\([\d.,\s%]+\)|#[0-9a-f]{3,8}|transparent)$/i.test(x||'')?x:null;
+ return {bg:color(style.backgroundColor),fg:color(style.color),border:color(style.borderTopColor),width:/^\d+(?:\.\d+)?px$/.test(style.borderTopWidth||'')?style.borderTopWidth:null,weight:/^\d{3}$/.test(style.fontWeight||'')?style.fontWeight:null,shadow:style.boxShadow&&style.boxShadow!=='none'?true:false};
+}
+function visualEvidence(e,doc){
+ return {tag:/^[A-Z][A-Z0-9]{0,12}$/.test(e.tagName||'')?e.tagName:null,semantic:semantic(e),selectedClass:classSelected(e),style:safeStyle(e,doc)};
+}
 function scopedVision(r,doc){
- const nodes=Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,[role=heading],span,div,p,label,small,strong,b,button,[role=button],a')).filter(visible);
- const headings=nodes.filter(e=>/^análise do mercado ativo$/i.test(vtext(e)));
+ const nodes=Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,h6,section,article,header,main,[role=heading],span,div,p,label,small,strong,b,button,[role=button],a,li,td,dt,dd')).filter(visible).slice(0,3500);
+ const names=Object.values(fieldNames);
+ const headings=nodes.filter(e=>labelIs(vtext(e),'analise do mercado ativo'));
  const panels=[];
  for(const h of headings){
   let e=h;
-  for(let i=0;i<8&&e;i++,e=e.parentElement){
-   const t=vtext(e);
-   if(t.length>2500)break;
-   if(/score de oportunidade/i.test(t)&&/pressão de perdedores/i.test(t)&&/momento\s+(?:p\/?\s*|para\s+)entrar/i.test(t)){panels.push(e);break;}
+  for(let i=0;i<12&&e&&e!==doc.body;i++,e=e.parentElement){
+   const t=fold(vtext(e));if(t.length>4200)break;
+   if(t.includes('score de oportunidade')&&names.some(n=>t.includes(n))&&/momento (?:p|para) entrar/.test(t)){panels.push(e);break;}
   }
  }
+ // Nested duplicate heading elements are harmless if they identify the same panel.
  const panel=panels.length&&panels.every(e=>e===panels[0])?panels[0]:null;
- const diag={schema:1,panelFound:!!panel,fields:{},gate:{labelCount:0,state:null},selection:{}};
- if(panel){
-  const scoped=nodes.filter(e=>panel.contains(e));
-  for(const [key,label] of Object.entries(visionFields)){
-   const vals=[];let labelCount=0;
-   for(const e of scoped){
-    const txt=vtext(e);
-    if(!label.test(txt.replace(/[\s:?ⓘℹ]+$/u,'')))continue;
-    labelCount++;
-    let row=e;
-    for(let i=0;i<5&&row&&panel.contains(row);i++,row=row.parentElement){
-     const raw=vtext(row);
-     if(raw.length>140)break;
-     const n=percentAfterLabel(raw,label);
-     if(n!==null){vals.push(n);break;}
-     // Some UI tooltips contribute an icon-only text node: use distinct numeric leaves.
-     if(raw.startsWith(txt)&&row!==e){
-      const children=Array.from(row.querySelectorAll('span,div,small,strong,b')).filter(x=>visible(x)&&x.childElementCount===0).map(vtext);
-      const ns=children.filter(x=>/^\d{1,3}(?:[.,]\d+)?\s*%$/.test(x)).map(x=>number(x.replace('%','')));
-      if(ns.length===1&&ns[0]>=0&&ns[0]<=100){vals.push(ns[0]);break;}
-     }
+ const diag={schema:2,panelFound:!!panel,headingCount:headings.length,panelCandidates:new Set(panels).size,fields:{},gate:{labelCount:0,state:null},selection:{}};
+ const scoped=panel?nodes.filter(e=>panel.contains(e)):nodes;
+ for(const [key,name] of Object.entries(fieldNames)){
+  const labels=scoped.filter(e=>labelIs(vtext(e),name));
+  const vals=[],evidence=[];
+  for(const e of labels){
+   let row=e;
+   for(let i=0;i<7&&row&&row!==doc.body&&(!panel||panel.contains(row));i++,row=row.parentElement){
+    const raw=vtext(row),f=fold(raw);
+    if(raw.length>220||names.filter(n=>f.includes(n)).length>1)break;
+    const pcts=[...raw.matchAll(/(?<![\d.,])(\d{1,3}(?:[.,]\d+)?)\s*%/g)].map(m=>number(m[1]));
+    if(pcts.length===1&&pcts[0]>=0&&pcts[0]<=100&&f.includes(name)){
+     vals.push(pcts[0]);if(evidence.length<5)evidence.push({depth:i,value:pcts[0],...visualEvidence(row,doc)});break;
     }
    }
-   const value=uniqueValue(vals);
-   if(value!==null)r[key]=value;
-   else if(vals.length>0)r[key]=null;
-   diag.fields[key]={labelCount,candidateCount:vals.length,value:r[key]??null};
   }
+  // Never use global label matches as confirmation without a unique active panel.
+  const value=uniqueValue(vals);
+  if(panel&&value!==null)r[key]=value;
+  else if(vals.length>0&&value===null)r[key]=null;
+  diag.fields[key]={labelCount:labels.length,candidateCount:vals.length,value:r[key]??null,unconfirmedCandidate:panel?null:value,evidence};
+ }
+ if(panel){
   const gates=[];
   for(const e of scoped){
-   if(!/^momento\s+(?:p\/?\s*|para\s+)entrar(?:\s*\(manual\))?$/i.test(vtext(e)))continue;
+   if(!/^momento (?:p|para) entrar(?: manual)?$/.test(fold(vtext(e))))continue;
    diag.gate.labelCount++;
    let row=e.parentElement;
-   for(let i=0;i<5&&row&&panel.contains(row);i++,row=row.parentElement){
-    const raw=vtext(row);if(raw.length>220)break;
-    const tail=raw.replace(/^momento\s+(?:p\/?\s*|para\s+)entrar(?:\s*\(manual\))?/i,'');
-    if(tail===raw)continue;
-    const g=panelGate(tail);if(g){gates.push(g);break;}
+   for(let i=0;i<7&&row&&panel.contains(row);i++,row=row.parentElement){
+    const raw=vtext(row);if(raw.length>240)break;
+    const match=raw.match(/momento\s+(?:p\s*\/?\s*|para\s+)entrar(?:\s*\(manual\))?\s*([\s\S]*)/i);
+    if(!match)continue;const g=panelGate(match[1]);if(g){gates.push(g);break;}
    }
   }
   const g=uniqueValue(gates);
   if(g!==null)r.entryGate=g;
   else if(gates.length>0)r.entryGate=null;
-  diag.gate.state=r.entryGate??null;
-  const classifications=[];
-  for(const e of scoped){
-   const t=vtext(e).replace(/^[\s✓✔★☆●○◆◇♦✦✧]+/u,'').trim();
-   if(/^(?:COMPRA FORTE|COMPRA|NEUTRO|EVITAR|VENDA FORTE|VENDA)$/i.test(t))classifications.push(t.toUpperCase());
-  }
-  const cls=uniqueValue(classifications);if(cls!==null)r.classification=cls;
+  const cls=scoped.map(e=>fold(vtext(e))).filter(t=>/^(?:compra forte|compra|neutro|evitar|venda forte|venda)$/.test(t));
+  const c=uniqueValue(cls);if(c!==null)r.classification=c.toUpperCase();
  }
- for(const k of Object.keys(visionFields))if(!diag.fields[k])diag.fields[k]={labelCount:0,candidateCount:0,value:r[k]??null};
- function selectedGroup(label,accept,minOptions,allowClass){
+ diag.gate.state=r.entryGate??null;
+ function group(label,accept,minOptions){
+  const hs=nodes.filter(e=>label(fold(vtext(e))));
   const groups=[];
-  const hs=nodes.filter(e=>label.test(vtext(e)));
   for(const h of hs){
    let p=h.parentElement;
-   for(let depth=0;depth<7&&p;depth++,p=p.parentElement){
-    const candidates=nodes.filter(e=>p.contains(e)&&e!==h&&/^(BUTTON|A|DIV|SPAN)$/.test(e.tagName)&&accept(vtext(e))!==null);
+   for(let depth=0;depth<9&&p&&p!==doc.body;depth++,p=p.parentElement){
+    const candidates=nodes.filter(e=>p.contains(e)&&e!==h&&accept(vtext(e))!==null);
     const options=[...new Set(candidates.map(e=>accept(vtext(e))))];
-    if(options.length>=minOptions){groups.push(candidates);break;}
+    if(options.length>=minOptions){
+     groups.push({root:p,candidates,options});break;
+    }
    }
   }
-  const candidates=groups.flat();
-  const strong=[...new Set(candidates.filter(semantic).map(e=>accept(vtext(e))))];
-  const weak=[...new Set(candidates.filter(classSelected).map(e=>accept(vtext(e))))];
-  // CSS classes are reported for diagnosis, not treated as confirmed state.
-  return {value:strong.length===1?strong[0]:null,labelCount:hs.length,groups:groups.length,semanticCount:strong.length,classCount:weak.length,classCandidate:allowClass&&weak.length===1?weak[0]:null};
+  const roots=[...new Set(groups.map(g=>g.root))];
+  const all=groups.flatMap(g=>g.candidates);
+  const strong=[...new Set(all.filter(semantic).map(e=>accept(vtext(e))))];
+  const weak=[...new Set(all.filter(classSelected).map(e=>accept(vtext(e))))];
+  const evidence=[];
+  for(const g of groups.slice(0,3)){
+   const entries=[];
+   for(const value of g.options.slice(0,12)){
+    const candidates=g.candidates.filter(e=>accept(vtext(e))===value);
+    const ordered=candidates.sort((a,b)=>Number(semantic(b))-Number(semantic(a))+Number(b.tagName==='BUTTON')-Number(a.tagName==='BUTTON'));
+    const unique=[];
+    for(const e of ordered){
+     const ev=visualEvidence(e,doc);if(!unique.some(x=>JSON.stringify(x)===JSON.stringify(ev)))unique.push(ev);
+     if(unique.length===3)break;
+    }
+    entries.push({option:value,elements:unique});
+   }
+   evidence.push(entries);
+  }
+  return {value:roots.length===1&&strong.length===1?strong[0]:null,labelCount:hs.length,groups:roots.length,semanticCount:strong.length,classCount:weak.length,classCandidate:weak.length===1?weak[0]:null,evidence};
  }
- const strategy=selectedGroup(/^estratégia$/i,t=>/^(OVER|UNDER|DIFFER|COMBO)$/i.test(t)?t.toLowerCase():null,3,true);
- const barrier=selectedGroup(/^dígito alvo$/i,t=>/^[0-9]$/.test(t)?Number(t):null,10,true);
- const marketCode=t=>{const m=t.match(/^(?:Índice de\s+)?Volatilidade\s+(100|75|50|25|10)(?!\d)/i);return m?'R_'+m[1]:/^Bear Market(?:\s|$)/i.test(t)?'RDBEAR':/^Bull Market(?:\s|$)/i.test(t)?'RDBULL':null;};
- const market=selectedGroup(/^(?:IA CROSS.MARKET\s*[—–-]\s*SCORE DE OPORTUNIDADE|ANÁLISE DE MERCADO EM TEMPO REAL|MERCADOS)$/i,marketCode,3,true);
+ const strategy=group(t=>t==='estrategia',t=>/^(OVER|UNDER|DIFFER|COMBO)$/i.test(t)?t.toLowerCase():null,3);
+ const barrier=group(t=>t==='digito alvo',t=>/^[0-9]$/.test(t)?Number(t):null,10);
+ const marketCode=t=>{const f=fold(t),m=f.match(/^(?:indice de )?volatilidade (100|75|50|25|10)(?:\s|$)/);return m?'R_'+m[1]:/^bear market(?:\s|$)/.test(f)?'RDBEAR':/^bull market(?:\s|$)/.test(f)?'RDBULL':null;};
+ const market=group(t=>t==='mercados'||t==='analise de mercado em tempo real'||t==='ia cross market score de oportunidade',marketCode,3);
  for(const [k,x] of Object.entries({strategy,barrier,market})){
   if(x.value!==null)r[k]=x.value;
-  else if(x.semanticCount>1)r[k]=null;
+  else if(x.semanticCount>1||x.groups>1)r[k]=null;
   diag.selection[k]={...x,value:r[k]??null};
  }
  const keys=['market','strategy','barrier','pressure','pattern','virtualLoss','cross','classification','entryGate'];
  r.visionQuality={identified:keys.filter(k=>r[k]!==null&&r[k]!==undefined).length,total:keys.length};
- r.visionDiagnostic=diag;
- return r;
+ r.visionDiagnostic=diag;return r;
 }
 
-const api={extract,digit,outcome,visibleAnalysis,enrichDOM,percentAfterLabel,panelGate,uniqueValue};
+const api={extract,digit,outcome,visibleAnalysis,enrichDOM,percentAfterLabel,panelGate,uniqueValue,fold,safeStyle};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ProBear=api;
 })(globalThis);
