@@ -41,3 +41,5 @@
  #demoAccounts{padding-left:19px;overflow-wrap:anywhere;max-height:130px;overflow:auto}
  footer{padding:4px 16px;font-size:11px}
 }
+
+#visionQuality{font-weight:600;color:#a8c9e9}#marketQuotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:6px 0}#marketQuotes span{font-size:11px;background:#202c3c;padding:3px 5px;border-radius:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#visionDetailsText{max-height:65dvh;overflow:auto}@media(min-width:1440px) and (min-height:760px){#observed{gap:2px 8px;margin-top:5px}#digits{flex-wrap:nowrap;gap:3px}#digits span{flex:1 1 0;min-width:0;padding:5px 2px}#marketQuotes{grid-template-columns:repeat(2,minmax(0,1fr))}.panel-observer button{padding:5px 7px}}
