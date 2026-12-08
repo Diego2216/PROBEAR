@@ -1,0 +1,13 @@
+const test=require('node:test'),assert=require('node:assert/strict'),v=require('../extension/core.js');
+test('strict percentage row',()=>assert.equal(v.percentAfterLabel('Pressão de Perdedores ? 100%',/^pressão de perdedores$/i),100));
+test('decimal comma',()=>assert.equal(v.percentAfterLabel('Sincronia Cross-Market 12,5%',/^sincronia cross.market$/i),12.5));
+test('ambiguous metrics not read',()=>assert.equal(v.percentAfterLabel('Pressão de Perdedores 80% Outro 20%',/^pressão de perdedores$/i),null));
+test('out of range',()=>assert.equal(v.percentAfterLabel('Progresso Loss Virtual 101%',/^progresso loss virtual$/i),null));
+test('blocked icon',()=>assert.equal(v.panelGate('🔴 ESPERE — IA bloqueia entrada'),'blocked_label'));
+test('collecting',()=>assert.equal(v.panelGate('coletando dados'),'collecting_label'));
+test('explicit gate',()=>assert.equal(v.panelGate('ENTRADA LIBERADA'),'open_label'));
+test('ambiguous gate',()=>assert.equal(v.panelGate('ENTRADA LIBERADA mas aguarde'),null));
+test('score does not determine gate',()=>assert.equal(v.panelGate('85 COMPRA FORTE'),null));
+test('contradictory candidates unknown',()=>assert.equal(v.uniqueValue([0,100]),null));
+test('same values accepted',()=>assert.equal(v.uniqueValue([0,0]),0));
+test('no DOM evidence leaves fields unknown',()=>{const doc={body:{innerText:'Bear Bot Ultra 10.0'},querySelectorAll:()=>[]};const s=v.enrichDOM(v.extract(doc.body.innerText),doc);assert.equal(s.market,null);assert.equal(s.visionQuality.identified,0);assert.equal(s.visionDiagnostic.panelFound,false);});
