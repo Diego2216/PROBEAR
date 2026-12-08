@@ -34,3 +34,10 @@ Recontagem dos arquivos Shadow disponíveis nesta conversa por sessão e sequên
 
 ## Privacidade
 Somente resumo agregado publicado. Não contém PAT, credenciais, identificadores de contas, logs brutos ou dados pessoais. Arquivos originais permanecem com o usuário. Não altera código nem permissões.
+
+## Retomada em 09/12/2026 — Strategy Lab (planejamento, não implementado)
+- Preservar a versão 0.4.1 RC1 e a pesquisa exclusivamente virtual.
+- Investigar, sem otimização retrospectiva de sinais, hipóteses de exaustão de padrões (definição ainda pendente), exclusão dos dígitos anteriores 0 e 1 e capacidade informativa dos indicadores. Não confundir exclusão do dígito anterior com exclusão do resultado futuro.
+- Números discutidos na conversa: primeira sessão RC1 39/50 (78%), consolidado 46/61 (75,41%). Simulação anterior do filtro 0/1 relatou 34/44 e 305/432 no histórico; estes valores filtrados precisam ser reproduzidos a partir dos arquivos originais antes de serem considerados verificados. Nenhuma vantagem preditiva estabelecida.
+- Comparar hipóteses pré-definidas em dados novos, registrar custos e retorno efetivo, exposição, sequências de perdas e estabilidade. Sem martingale e sem execução externa. Payout de 40% líquido usado apenas como hipótese; ponto de equilíbrio 71,43%. Últimos controles do simulador: 100 operações, 73% de acerto hipotético, 40% de retorno, valor por entrada em branco.
+- Próxima sessão: revisar evidências existentes e definir critérios de pesquisa antes de qualquer implementação adicional. Não repetir homologações já concluídas sem necessidade.
