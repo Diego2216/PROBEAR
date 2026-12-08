@@ -1,0 +1,15 @@
+const test=require('node:test'),assert=require('node:assert/strict'),i=require('../extension/intelligence.js'),s=require('../extension/shadow.js'),v=require('../extension/core.js');
+const now=1000000,c={symbol:'R_100',kind:'over',barrier:2,scoreMin:60,limit:200,confirmed:true};
+const entry={symbol:'R_100',quote:1.23,precision:2,digit:3,receivedAt:now-100,epoch:100,seq:1};
+const exit={...entry,quote:1.25,digit:5,seq:2,epoch:102,receivedAt:now+100};
+const snap={account:'demo_or_simulation',entryGate:'blocked_label',score:85,observedAt:new Date(now-50).toISOString(),quotes:{R_100:'1.23'},buttons:[{label:'Entrar Agora',disabled:false}],metricCandidates:{pattern:{status:'anchor-candidate',value:85}}};
+const a={type:'sample',session:'a',at:new Date(now).toISOString(),entry,matched:entry,config:c,snapshot:snap,timing:{decisionAt:now},selected:false,reason:'Bear Bot bloqueia entrada',features:i.features(snap)};
+const b={type:'resolved',session:'a',at:new Date(now+100).toISOString(),entry,exit,config:c,selected:false,reason:a.reason,features:a.features,result:'WIN'};
+test('replay faithfully reproduces blocked virtual sample',()=>{const x=i.offlineReplay([a,b],v,s).sessions[0];assert.equal(x.consistent,1);assert.equal(x.gate.counts.blocked_label,1);assert.equal(x.gate.enabledWhileBlocked,1);assert.equal(x.gate.scoreMeetsDeclaredThreshold,1);});
+test('replay detects changed outcome and selection',()=>{const x=i.offlineReplay([a,{...b,result:'LOSS',selected:true}],v,s).sessions[0];assert.equal(x.decisionMismatch,1);assert.equal(x.outcomeMismatch,1);assert.equal(x.consistent,0);});
+test('replay rejects duplicate and orphan results',()=>{assert.equal(i.offlineReplay([a,b,b],v,s).sessions[0].duplicate,2);assert.equal(i.offlineReplay([b],v,s).sessions[0].unpaired,1);});
+test('replay rejects future observation or skipped sequence',()=>{assert.equal(i.offlineReplay([{...a,snapshot:{...snap,observedAt:new Date(now+1).toISOString()}},b],v,s).sessions[0].contextMismatch,1);assert.equal(i.offlineReplay([a,{...b,exit:{...exit,seq:3}}],v,s).sessions[0].contextMismatch,1);});
+test('feature tampering detected',()=>{assert.equal(i.offlineReplay([a,{...b,features:{...b.features,score:99}}],v,s).sessions[0].featureMismatch,1);});
+test('monotonic elapsed guards negative and invalid values',()=>{assert.equal(i.elapsedMs(100,245.3),145);assert.equal(i.elapsedMs(200,100),null);assert.equal(i.elapsedMs(0,0),0);assert.equal(i.elapsedMs(NaN,5),null);});
+test('report includes gate audit without changing selection',()=>{const x=i.report([a,b],'a');assert.equal(x.gateAudit.counts.blocked_label,1);assert.equal(x.selected.n,0);});
+test('cancelled sample never counted as consistent',()=>{const x=i.offlineReplay([a,{type:'cancelled',session:'a',entry},b],v,s).sessions[0];assert.equal(x.unpaired,1);assert.equal(x.consistent,0);});
