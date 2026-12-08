@@ -21,3 +21,6 @@
 
 ## Pendências
 Identificar causa das duas capturas incompletas em operação real; verificar recuperação real; reproduzir coortes dos arquivos originais; definir exaustão; validação independente permanece pendente. Nenhuma vantagem estatística ou lucratividade demonstrada. Action não implementado.
+
+## Decisão do responsável — 08/12/2026
+MVP V0.5.0 RC1 liberado pelo responsável para pesquisa virtual. Homologação final de Security adiada, sem dispensar, desativar ou modificar proteções existentes. Aprovação administrativa do MVP não equivale à aprovação técnica dos testes pendentes. Action permanece não implementado e execução externa desabilitada. Priorizar Strategy Lab, Performance e avaliação descritiva de Decision; validar evidências independentes antes de qualquer conclusão preditiva.
