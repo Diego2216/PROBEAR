@@ -94,9 +94,21 @@ $('replayFile').addEventListener('change',async()=>{
   const data=JSON.parse(await file.text());
   const result=ProBearIntelligence.offlineReplay(data,ProBear,ProBearShadow);
   show('replayResult',JSON.stringify(result,null,2));
+ releaseReplay=result;renderRelease();
   show('reviewResult',JSON.stringify(ProBearReview.review(data,ProBear,ProBearShadow,ProBearIntelligence),null,2));
- }catch{show('replayResult','Arquivo inválido, acima do limite ou incompatível. Use um JSON exportado pelo Shadow.');show('reviewResult','Análise indisponível.');}
+ }catch{releaseReplay=null;renderRelease();show('replayResult','Arquivo inválido, acima do limite ou incompatível. Use um JSON exportado pelo Shadow.');show('reviewResult','Análise indisponível.');}
  finally{$('replayFile').value='';$('replayFile').disabled=false;}
 });
 
-$('mockCheck').onclick=()=>show('mockResult',JSON.stringify(ProBearReview.selfCheck(),null,2));
+$('mockCheck').onclick=()=>{releaseLocal=ProBearReview.selfCheck();show('mockResult',JSON.stringify(releaseLocal,null,2));renderRelease();};
+
+let releaseReplay=null,releaseAudit=null,releaseLocal=null;
+function renderRelease(){show('releaseResult',JSON.stringify(ProBearRelease.checklist(releaseReplay,releaseAudit,releaseLocal),null,2));}
+$('auditImport').addEventListener('change',async()=>{
+ const file=$('auditImport').files?.[0];if(!file)return;
+ $('auditImport').disabled=true;releaseAudit=null;renderRelease();
+ try{if(file.size>32*1024*1024)throw Error('large');releaseAudit=ProBearRelease.auditReview(JSON.parse(await file.text()));show('auditReviewResult',JSON.stringify(releaseAudit,null,2));}
+ catch{show('auditReviewResult','Auditoria inválida ou acima de 32 MiB.');}
+ finally{$('auditImport').value='';$('auditImport').disabled=false;renderRelease();}
+});
+renderRelease();
