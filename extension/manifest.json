@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "PROBEAR Bridge",
+  "version": "0.1.0",
+  "description": "Read-only Bear Bot observer and public Deriv paper research.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://bearbotpro.com.br/*",
+    "https://www.bearbotpro.com.br/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open PROBEAR Observer"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://bearbotpro.com.br/*",
+        "https://www.bearbotpro.com.br/*"
+      ],
+      "js": [
+        "core.js",
+        "observer.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

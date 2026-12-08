@@ -1,0 +1,10 @@
+const test=require('node:test'),assert=require('node:assert/strict'),c=require('../extension/core.js');
+test('trailing zero preserved',()=>assert.equal(c.digit(123.4,2),0));
+test('no unknown precision assumption',()=>assert.equal(c.digit(123.4,undefined),null));
+test('invalid precision',()=>assert.equal(c.digit(123.4,-1),null));
+test('over boundary',()=>{assert.equal(c.outcome('over',2,2),'LOSS');assert.equal(c.outcome('over',2,3),'WIN');});
+test('under boundary',()=>assert.equal(c.outcome('under',2,2),'LOSS'));
+test('differ',()=>assert.equal(c.outcome('differ',9,9),'LOSS'));
+test('extract known values only',()=>{const r=c.extract('Bear Bot Ultra 10.0 CONTA DESCONECTADO SCORE DE OPORTUNIDADE 43 Pressão de Perdedores ? 50% Força do Padrão A→B 0% Progresso Loss Virtual 100% Sincronia Cross-Market 0% VOLATILIDADE SELECIONADA: R_100');assert.equal(r.score,43);assert.equal(r.pressure,50);assert.equal(r.pattern,0);assert.equal(r.virtualLoss,100);assert.equal(r.cross,0);assert.equal(r.market,'R_100');assert.equal(r.account,'disconnected');});
+test('unknown values are null; no identity captured',()=>{const r=c.extract('user@example.com password');assert.equal(r.score,null);assert.equal(r.account,'unknown');assert.ok(!JSON.stringify(r).includes('@'));});
+test('allowlist buttons',()=>assert.deepEqual(c.extract('',[{label:'Entrar Agora',disabled:true},{label:'Logout'}]).buttons,[{label:'Entrar Agora',disabled:true}]));
