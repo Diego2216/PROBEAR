@@ -1,0 +1,13 @@
+const test=require('node:test'),assert=require('node:assert/strict'),v=require('../extension/core.js');
+const button=(selected,barrier=false)=>({tag:'BUTTON',style:{bg:selected?'rgb(79, 70, 229)':'rgba(0, 0, 0, 0)',fg:selected?'rgb(255, 255, 255)':'rgb(133, 147, 170)',border:barrier&&selected?'rgb(99, 102, 241)':'rgb(229, 231, 235)',shadow:barrier&&selected}});
+const strategies=chosen=>['over','under','differ','combo'].map(option=>({option,elements:[button(option===chosen)]}));
+test('unique strategy style',()=>assert.equal(v.visualCandidate([strategies('over'),strategies('over')],'strategy'),'over'));
+test('changed strategy follows style not hardcoded',()=>assert.equal(v.visualCandidate([strategies('under')],'strategy'),'under'));
+test('contradictory groups rejected',()=>assert.equal(v.visualCandidate([strategies('over'),strategies('under')],'strategy'),null));
+test('incomplete group rejected',()=>assert.equal(v.visualCandidate([strategies('over').slice(0,3)],'strategy'),null));
+test('two highlighted options rejected',()=>{const g=strategies('over');g[1].elements=[button(true)];assert.equal(v.visualCandidate([g],'strategy'),null);});
+test('digit zero supported',()=>assert.equal(v.visualCandidate([Array.from({length:10},(_,option)=>({option,elements:[button(option===0,true)]}))],'barrier'),0));
+test('market highlight',()=>{const g=['R_100','R_75','R_50','R_25','R_10','RDBEAR','RDBULL'].map(option=>({option,elements:[{tag:'DIV',style:{bg:'rgb(24, 32, 47)',border:'rgb(99, 102, 241)',width:'1.5px',shadow:option==='R_75'}}]}));assert.equal(v.visualCandidate([g],'market'),'R_75');});
+test('combined metric row',()=>assert.equal(v.metricRow('Pressão de Perdedores ? 100%','pressao de perdedores'),100));
+test('ambiguous metric row rejected',()=>assert.equal(v.metricRow('Pressão de Perdedores 100% outro 50%','pressao de perdedores'),null));
+test('rate remains separate and bounded',()=>{assert.equal(v.displayedRate(70,3),73);assert.equal(v.displayedRate(70,-70),0);assert.equal(v.displayedRate(70,40),null);assert.equal(v.displayedRate(null,5),null);});
