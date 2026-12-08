@@ -26,7 +26,7 @@ function observe(s,t,recent){
  const now=Date.now();
  if(pending){if(!s||s.account!=='demo_or_simulation'||(s.market&&s.market!==config.symbol)||(s.strategy&&s.strategy!==config.kind)||(s.barrier!=null&&s.barrier!==config.barrier))cancel('Contexto mudou');return;}
  const m=ProBearShadow.match(s,recent,config.symbol,now),d=ProBearShadow.evaluate(s,t,config,now);
- if(!m||!d.sample){const reason=!d.sample?d.reason:'Cotação Bear Bot não localizada no buffer';show('labSync',m?'Cotação localizada; contexto inválido':'Sem correspondência confirmada');show('labDecision',reason);if(reason!==lastReason||now-lastReasonAt>15000){lastReason=reason;lastReasonAt=now;record({type:'skipped',reason});}return;}
+ if(!m||!d.sample||m.seq!==t?.seq||m.epoch!==t?.epoch){const reason=!d.sample?d.reason:!m?'Cotação Bear Bot não localizada no buffer':'Cotação corresponde a tick anterior; amostra descartada';show('labSync',m?'Cotação localizada; tick atual ou contexto não confirmado':'Sem correspondência confirmada');show('labDecision',reason);if(reason!==lastReason||now-lastReasonAt>15000){lastReason=reason;lastReasonAt=now;record({type:'skipped',reason});}return;}
  show('labSync','Cotação '+Number(m.quote).toFixed(m.precision)+' localizada; diferença de recepção '+Math.abs(m.receivedAt-Date.parse(s.observedAt))+' ms (não é latência)');
  if(t.seq<=lastSeq)return;
  if(ProBearShadow.stats(events,session).total>=config.limit){stop('Limite atingido');return;}
