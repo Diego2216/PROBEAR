@@ -29,11 +29,15 @@ async function capture(){
   if(snap.version===null&&snap.score===null&&snap.buttons.length===0)throw Error('Abra o módulo Ultra ou Differ na aba selecionada.');
   lastSnapshot=snap;ProBearLab.observe(snap,latest,recentTicks);show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
   const target=$('observed');target.replaceChildren();
-  for(const [k,v] of Object.entries(snap)){if(k==='observedAt')continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v===null?'Não identificado':Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':typeof v==='object'?JSON.stringify(v):String(v);target.append(dt,dd);}
+  for(const [k,v] of Object.entries(snap)){if(['observedAt','visionDiagnostic','visionQuality','quotes'].includes(k))continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v===null?'Não identificado':Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':typeof v==='object'?JSON.stringify(v):String(v);target.append(dt,dd);}
+  show('visionQuality',snap.visionQuality?'Vision: '+snap.visionQuality.identified+'/'+snap.visionQuality.total+' campos identificados':'Vision: leitor anterior; recarregue Bear Bot');
+  const quoteBox=$('marketQuotes');quoteBox.replaceChildren();for(const [symbol,quote] of Object.entries(snap.quotes||{})){const x=document.createElement('span');x.textContent=symbol+' · '+(quote??'—');quoteBox.append(x);}
+  show('visionDetailsText',JSON.stringify(snap.visionDiagnostic||{status:'Leitor anterior ou sem diagnóstico'},null,2));
   const fingerprint=JSON.stringify({tab,...snap,observedAt:undefined});if(fingerprint!==lastCapture){lastCapture=fingerprint;add({type:'bear_snapshot',data:snap});}
- }catch(e){ProBearLab.invalidate('Observer indisponível');lastSnapshot=null;$('observed').replaceChildren();show('observerStatus',String(e.message||e));}finally{busy=false;}
+ }catch(e){ProBearLab.invalidate('Observer indisponível');lastSnapshot=null;$('observed').replaceChildren();$('marketQuotes').replaceChildren();show('visionQuality','Vision: sem leitura válida');show('visionDetailsText','Sem leitura válida');show('observerStatus',String(e.message||e));}finally{busy=false;}
 }
 $('capture').onclick=capture;
+$('visionExport').onclick=()=>{const data=history.filter(e=>e.type==='bear_snapshot'&&e.data?.visionDiagnostic).slice(-100).map(e=>({at:e.at,version:e.data.version,quality:e.data.visionQuality,diagnostic:e.data.visionDiagnostic}));const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='probear-vision.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $('watch').onclick=()=>{if(watch){ProBearLab.invalidate('Observer pausado');clearInterval(watch);watch=null;show('watch','Iniciar observação (2s)');}else{capture();watch=setInterval(capture,2000);show('watch','Parar observação');}};
 function resetFeed(){ProBearLab.invalidate('Feed interrompido ou alterado');recentTicks=[];latest=null;digits=[];show('tick','Sem dados');$('digits').replaceChildren();if(pending){add({type:'paper_cancelled',reason:'feed interrupted',data:pending});pending=null;show('paperStatus','Observação cancelada por interrupção.');}}
 function disconnect(){const old=socket;socket=null;if(old)old.close();resetFeed();show('feedStatus','Desconectado');}
