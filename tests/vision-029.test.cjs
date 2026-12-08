@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),v=require('../extension/core.js');
+const field=x=>({value:null,anchor:{localLabels:1,globalHeadingCount:1,candidateCount:1,value:x,ambiguous:false,evidence:[{depth:1,percentages:[x],ambiguous:false}]}});
+test('four metric candidates including zero',()=>{for(const x of [100,85,0,50])assert.deepEqual(v.metricDisplayCandidate(field(x),true),{value:x,status:'anchor-candidate'});});
+test('missing or nonunique panel rejected',()=>{assert.equal(v.metricDisplayCandidate(field(85),false).value,null);const f=field(85);f.anchor.localLabels=2;assert.equal(v.metricDisplayCandidate(f,true).value,null);});
+test('unique heading and candidate required',()=>{const f=field(85);f.anchor.globalHeadingCount=2;assert.equal(v.metricDisplayCandidate(f,true).value,null);f.anchor.globalHeadingCount=1;f.anchor.candidateCount=2;assert.equal(v.metricDisplayCandidate(f,true).value,null);});
+test('global duplicate outside panel accepted with unique local label',()=>{const f=field(100);f.anchor.globalLabels=5;assert.equal(v.metricDisplayCandidate(f,true).value,100);});
+test('inconsistent evidence rejected',()=>{const f=field(85);f.anchor.evidence[0].percentages=[90];assert.equal(v.metricDisplayCandidate(f,true).value,null);f.anchor.evidence=[];assert.equal(v.metricDisplayCandidate(f,true).value,null);});
+test('conflicting evidence withheld',()=>{for(const x of [{focused:{value:0}},{focused:{conflict:true}},{structural:{value:90}},{structural:{ambiguous:true}},{value:100}])assert.equal(v.metricDisplayCandidate({...field(85),...x},true).status,'conflict');});
+test('malformed numeric input rejected',()=>{for(const x of [-1,101,NaN,'85',null])assert.equal(v.metricDisplayCandidate(field(x),true).value,null);});
+test('render candidate, confirmed, unknown and conflict',()=>{assert.equal(v.metricDisplayText(v.metricDisplayCandidate(field(0),true),null),'0% (candidato)');assert.equal(v.metricDisplayText(null,0),'0%');assert.equal(v.metricDisplayText(null,null),'Não identificado');assert.equal(v.metricDisplayText({status:'conflict'},85),'Divergência de leitura');});
+test('geometry without DOM query function returns unknown',()=>assert.equal(v.patternGeometryCandidate({},{}).value,null));
