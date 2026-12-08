@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 let preferredTab=Number(new URLSearchParams(location.search).get('tab'));
 let watch=null,socket=null,history=[],lastSnapshot=null,latest=null,pending=null,seq=0,digits=[],lastCapture='',busy=false;
 const key='probear-audit-v1';
+let recentTicks=[];
 const show=(id,text)=>$(id).textContent=text;
 function render(){show('count',history.length+' registros');show('history',JSON.stringify(history.slice(-12).reverse(),null,2));}
 let writes=Promise.resolve();
@@ -26,15 +27,15 @@ async function capture(){
   const snap=await ProBearRecovery.read(chrome,tab,ProBearTabs.isBear);
   if(!snap)throw Error('Sem resposta do leitor. Recarregue a página Bear Bot.');
   if(snap.version===null&&snap.score===null&&snap.buttons.length===0)throw Error('Abra o módulo Ultra ou Differ na aba selecionada.');
-  lastSnapshot=snap;show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
+  lastSnapshot=snap;ProBearLab.observe(snap,latest,recentTicks);show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
   const target=$('observed');target.replaceChildren();
-  for(const [k,v] of Object.entries(snap)){if(k==='observedAt')continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v===null?'Não identificado':Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':String(v);target.append(dt,dd);}
+  for(const [k,v] of Object.entries(snap)){if(k==='observedAt')continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v===null?'Não identificado':Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':typeof v==='object'?JSON.stringify(v):String(v);target.append(dt,dd);}
   const fingerprint=JSON.stringify({tab,...snap,observedAt:undefined});if(fingerprint!==lastCapture){lastCapture=fingerprint;add({type:'bear_snapshot',data:snap});}
- }catch(e){lastSnapshot=null;$('observed').replaceChildren();show('observerStatus',String(e.message||e));}finally{busy=false;}
+ }catch(e){ProBearLab.invalidate('Observer indisponível');lastSnapshot=null;$('observed').replaceChildren();show('observerStatus',String(e.message||e));}finally{busy=false;}
 }
 $('capture').onclick=capture;
-$('watch').onclick=()=>{if(watch){clearInterval(watch);watch=null;show('watch','Iniciar observação (2s)');}else{capture();watch=setInterval(capture,2000);show('watch','Parar observação');}};
-function resetFeed(){latest=null;digits=[];show('tick','Sem dados');$('digits').replaceChildren();if(pending){add({type:'paper_cancelled',reason:'feed interrupted',data:pending});pending=null;show('paperStatus','Observação cancelada por interrupção.');}}
+$('watch').onclick=()=>{if(watch){ProBearLab.invalidate('Observer pausado');clearInterval(watch);watch=null;show('watch','Iniciar observação (2s)');}else{capture();watch=setInterval(capture,2000);show('watch','Parar observação');}};
+function resetFeed(){ProBearLab.invalidate('Feed interrompido ou alterado');recentTicks=[];latest=null;digits=[];show('tick','Sem dados');$('digits').replaceChildren();if(pending){add({type:'paper_cancelled',reason:'feed interrupted',data:pending});pending=null;show('paperStatus','Observação cancelada por interrupção.');}}
 function disconnect(){const old=socket;socket=null;if(old)old.close();resetFeed();show('feedStatus','Desconectado');}
 function connect(){
  disconnect();const symbol=$('symbol').value;
@@ -47,7 +48,8 @@ function connect(){
   const t=m.tick;if(!t||t.symbol!==symbol)return;
   const precision=t.pip_size;const d=ProBear.digit(t.quote,precision);
   if(d===null){resetFeed();show('feedStatus','Tick recebido; precisão decimal não informada ou inválida');return;}
-  seq++;latest={symbol,quote:t.quote,precision,digit:d,epoch:t.epoch,receivedAt:Date.now(),seq};digits.push(d);digits=digits.slice(-25);
+  if(!Number.isFinite(t.epoch)||(latest&&t.epoch<=latest.epoch))return;
+  seq++;latest={symbol,quote:t.quote,precision,digit:d,epoch:t.epoch,receivedAt:Date.now(),seq};recentTicks.push(latest);recentTicks=recentTicks.slice(-50);ProBearLab.tick(latest);digits.push(d);digits=digits.slice(-25);
   show('feedStatus','Tick válido • '+symbol);show('tick',Number(t.quote).toFixed(Number(precision))+' | dígito '+d);
   $('digits').replaceChildren(...digits.map(n=>{const s=document.createElement('span');s.textContent=n;return s;}));
   if(pending&&pending.symbol===symbol&&seq>pending.afterSeq){

@@ -1,4 +1,4 @@
-# PROBEAR Bridge 0.1.3
+# PROBEAR Bridge 0.2.0
 
 Observer + paper trading research MVP. Chrome/Opera GX. Local-only; no financial execution.
 
@@ -29,3 +29,6 @@ Open the dashboard from any tab. A single authorized Bear Bot tab is detected au
 
 ## Observer recovery (0.1.3)
 Adds scripting permission for reinjecting bundled read-only scripts into the authorized Bear Bot tab when the message receiver is missing. No clicks or execution. Recheck site access if reinjection fails. Entry-gate text is captured separately from score; unknown remains null.
+
+## V0.2 Shadow
+See docs/OPERATIONAL_MVP.md. New scoped observer fields, quote match, bounded automatic virtual sampling, baseline comparison, local audit and emergency stop. No order execution. Tests: node --test tests/*.test.cjs.

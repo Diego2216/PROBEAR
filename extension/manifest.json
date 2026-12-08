@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PROBEAR Bridge",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Read-only Bear Bot observer and public Deriv paper research.",
   "permissions": [
     "storage",
