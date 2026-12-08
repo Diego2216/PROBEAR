@@ -4,10 +4,12 @@ let preferredTab=Number(new URLSearchParams(location.search).get('tab'));
 let watch=null,socket=null,history=[],lastSnapshot=null,latest=null,pending=null,seq=0,digits=[],lastCapture='',busy=false;
 const key='probear-audit-v1';
 let recentTicks=[];
+let wantsFeed=false,retryTimer=null,retryCount=0,lastPingAt=0,pingId=0,pingPending=null;
 let feedOpenedAt=0,lastTickAt=0,lastObserverAt=0,feedState='disconnected',lastFeedEvent='',lastFeedEventAt=0;
 const show=(id,text)=>$(id).textContent=text;
 function feedEvent(state,code=null){feedState=state;const fingerprint=state+':'+code;const now=Date.now();if(fingerprint===lastFeedEvent&&now-lastFeedEventAt<15000)return;lastFeedEvent=fingerprint;lastFeedEventAt=now;add({type:'feed_state',state,code,symbol:$('symbol').value});}
-function clearObserver(reason){lastSnapshot=null;lastObserverAt=0;lastCapture='';$('observed').replaceChildren();$('marketQuotes').replaceChildren();show('visionQuality','Vision: sem leitura válida');show('visionDetailsText','Sem leitura válida');show('observerStatus',reason);}
+function checkContext(snap){const fields=ProBear.contextDifference(snap,{symbol:$('symbol').value,kind:$('kind').value,barrier:$('barrier').value===''?null:Number($('barrier').value)});show('contextStatus',fields.length?'Divergência: '+fields.join(', ')+' — confira as seleções.':snap?'Sem divergência conhecida (CSS é inferência).':'Sem leitura para comparar');if(fields.length)ProBearLab.invalidate('Divergência de configuração observada');return fields.length===0;}
+function clearObserver(reason){lastSnapshot=null;lastObserverAt=0;lastCapture='';checkContext(null);$('observed').replaceChildren();$('marketQuotes').replaceChildren();show('visionQuality','Vision: sem leitura válida');show('visionDetailsText','Sem leitura válida');show('observerStatus',reason);}
 function render(){show('count',history.length+' registros');show('history',JSON.stringify(history.slice(-12).reverse(),null,2));}
 let writes=Promise.resolve();
 function save(){const copy=history.slice();writes=writes.catch(()=>{}).then(()=>chrome.storage.local.set({[key]:copy})).catch(()=>show('count','Falha ao salvar localmente'));}
@@ -30,7 +32,7 @@ async function capture(){
   const snap=await ProBearRecovery.read(chrome,tab,ProBearTabs.isBear);
   if(!snap)throw Error('Sem resposta do leitor. Recarregue a página Bear Bot.');
   if(snap.version===null&&snap.score===null&&snap.buttons.length===0)throw Error('Abra o módulo Ultra ou Differ na aba selecionada.');
-  lastSnapshot=snap;lastObserverAt=Date.parse(snap.observedAt);ProBearLab.observe(snap,latest,recentTicks);show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
+  lastSnapshot=snap;lastObserverAt=Date.parse(snap.observedAt);if(checkContext(snap))ProBearLab.observe(snap,latest,recentTicks);show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
   const target=$('observed');target.replaceChildren();
   for(const [k,v] of Object.entries(snap)){if(['observedAt','visionDiagnostic','visionQuality','quotes','visualSelection'].includes(k))continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v===null?(snap.visualSelection?.[k]!=null?String(snap.visualSelection[k])+' (candidato CSS)':'Não identificado'):Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':typeof v==='object'?JSON.stringify(v):String(v);target.append(dt,dd);}
   show('visionQuality',snap.visionQuality?'Vision: '+snap.visionQuality.identified+'/'+snap.visionQuality.total+' confirmados pelo leitor • '+(snap.visionQuality.visualCandidates||0)+' candidatos CSS':'Vision: leitor anterior; recarregue Bear Bot');
@@ -43,15 +45,19 @@ $('capture').onclick=capture;
 $('visionExport').onclick=()=>{const data=history.filter(e=>e.type==='bear_snapshot'&&e.data?.visionDiagnostic).slice(-100).map(e=>({at:e.at,version:e.data.version,quality:e.data.visionQuality,diagnostic:e.data.visionDiagnostic}));const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='probear-vision.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $('watch').onclick=()=>{if(watch){ProBearLab.invalidate('Observer pausado');clearInterval(watch);watch=null;show('watch','Iniciar observação (1s)');show('observerStatus','Observação parada — última leitura histórica');}else{capture();watch=setInterval(capture,1000);show('watch','Parar observação');}};
 function resetFeed(){ProBearLab.invalidate('Feed interrompido ou alterado');recentTicks=[];latest=null;digits=[];show('tick','Sem dados');$('digits').replaceChildren();if(pending){add({type:'paper_cancelled',reason:'feed interrupted',data:pending});pending=null;show('paperStatus','Observação cancelada por interrupção.');}}
-function disconnect(reason='manual'){const old=socket;socket=null;feedOpenedAt=0;lastTickAt=0;if(old)old.close();resetFeed();show('feedStatus','Desconectado');if(old)feedEvent(typeof reason==='string'?reason:'manual');else feedState='disconnected';}
-function connect(){
- disconnect('reconnect_requested');const symbol=$('symbol').value;
- const ws=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');socket=ws;feedOpenedAt=Date.now();lastTickAt=0;
+function closeSocket(){const old=socket;socket=null;feedOpenedAt=0;lastTickAt=0;lastPingAt=0;pingPending=null;if(old)try{old.close();}catch{}resetFeed();}
+function disconnect(reason='manual'){wantsFeed=false;if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null;}closeSocket();show('feedStatus','Desconectado');feedEvent(reason);}
+function scheduleRetry(reason,code=null){closeSocket();feedEvent(reason,code);if(!wantsFeed||retryTimer!==null)return;const delay=ProBear.retryDelay(++retryCount,Math.random());if(delay===null){wantsFeed=false;feedEvent('retry_limit');show('feedStatus','Limite de 5 reconexões atingido — conecte manualmente.');return;}show('feedStatus','Reconexão '+retryCount+'/5 em '+Math.ceil(delay/1000)+'s • '+reason);add({type:'feed_retry',attempt:retryCount,delayMs:delay,reason,code});retryTimer=setTimeout(()=>{retryTimer=null;if(wantsFeed)openPublicFeed();},delay);}
+function connect(){disconnect('reconnect_requested');wantsFeed=true;retryCount=0;openPublicFeed();}
+function openPublicFeed(){
+ if(!wantsFeed||socket)return;const symbol=$('symbol').value;
+ let ws;try{ws=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');}catch{scheduleRetry('socket_constructor_error');return;}socket=ws;feedOpenedAt=Date.now();lastTickAt=0;
  show('feedStatus','Conectando '+symbol+'...');feedEvent('connecting');
- ws.onopen=()=>{if(socket!==ws)return;show('feedStatus','WebSocket aberto; aguardando ticks');feedEvent('socket_open');ws.send(JSON.stringify({ticks:symbol,subscribe:1}));};
+ ws.onopen=()=>{if(socket!==ws)return;show('feedStatus','WebSocket aberto; aguardando ticks');feedEvent('socket_open');lastPingAt=Date.now();try{ws.send(JSON.stringify({ticks:symbol,subscribe:1}));}catch{scheduleRetry('subscribe_send_error');}};
  ws.onmessage=e=>{
   if(socket!==ws)return;let m;try{m=JSON.parse(e.data);}catch{return;}
   if(m.error){const code=typeof m.error.code==='string'&&/^[a-zA-Z0-9_]{1,60}$/.test(m.error.code)?m.error.code:null;disconnect('api_error');feedEvent('api_error',code);show('feedStatus','Erro da API — '+(code||'código indisponível'));return;}
+  if(m.msg_type==='ping'){if(pingPending&&ProBear.isPong(m,pingPending.id)){add({type:'feed_pong',roundTripMs:Date.now()-pingPending.at});pingPending=null;}return;}
   const t=m.tick;if(!t||t.symbol!==symbol)return;
   const precision=t.pip_size;const d=ProBear.digit(t.quote,precision);
   if(d===null){resetFeed();show('feedStatus','Tick recebido; precisão decimal não informada ou inválida');return;}
@@ -64,10 +70,10 @@ function connect(){
   }
  };
  ws.onerror=()=>{if(socket===ws){feedEvent('socket_error');resetFeed();show('feedStatus','Erro de conexão');}};
- ws.onclose=e=>{if(socket===ws){socket=null;feedOpenedAt=0;lastTickAt=0;resetFeed();feedEvent('socket_closed',Number.isInteger(e.code)?e.code:null);show('feedStatus','Conexão encerrada • código '+(e.code||'—'));}};
+ ws.onclose=e=>{if(socket===ws)scheduleRetry('socket_closed',Number.isInteger(e.code)?e.code:null);};
 }
-setInterval(()=>{const now=Date.now();const status=ProBear.freshness(now,lastObserverAt,3000);show('dataFreshness','Observer: '+(!watch?'manual/parado':status==='fresh'?'atual':status==='stale'?'desatualizado':'sem leitura')+' · Feed: '+(!socket?'offline':ProBear.freshness(now,lastTickAt,5000)==='fresh'?'atual':'aguardando/desatualizado'));if(watch&&status==='stale'){ProBearLab.invalidate('Observer desatualizado');clearObserver('Leitura expirada — aguardando nova captura');}if(!socket)return;const age=now-(lastTickAt||feedOpenedAt);if(age>10000){disconnect('watchdog_timeout');show('feedStatus','Feed sem atualização por 10s — reconecte manualmente. Shadow pausado se estava ativo.');}},1000);
-$('connect').onclick=connect;$('disconnect').onclick=disconnect;$('symbol').onchange=()=>{if(socket)connect();else resetFeed();};
+setInterval(()=>{const now=Date.now();const status=ProBear.freshness(now,lastObserverAt,3000);show('dataFreshness','Observer: '+(!watch?'manual/parado':status==='fresh'?'atual':status==='stale'?'desatualizado':'sem leitura')+' · Feed: '+(!socket?'offline':ProBear.freshness(now,lastTickAt,5000)==='fresh'?'atual':'aguardando/desatualizado'));if(watch&&status==='stale'){ProBearLab.invalidate('Observer desatualizado');clearObserver('Leitura expirada — aguardando nova captura');}if(!socket)return;const age=now-(lastTickAt||feedOpenedAt);if(age>10000){scheduleRetry('watchdog_timeout');return;}if(socket.readyState!==WebSocket.OPEN)return;if(pingPending&&now-pingPending.at>15000){scheduleRetry('ping_timeout');return;}if(!pingPending&&now-lastPingAt>=30000){lastPingAt=now;pingPending={id:++pingId,at:now};try{socket.send(JSON.stringify({ping:1,req_id:pingId}));}catch{scheduleRetry('ping_send_error');}}},1000);
+$('connect').onclick=connect;$('disconnect').onclick=()=>disconnect();$('symbol').onchange=()=>{if(wantsFeed)connect();else resetFeed();checkContext(lastSnapshot);};for(const id of ['kind','barrier'])$(id).addEventListener('change',()=>checkContext(lastSnapshot));
 $('paper').onclick=()=>{
  const barrier=Number($('barrier').value),kind=$('kind').value;
  if(pending){show('paperStatus','Já existe uma observação pendente.');return;}
