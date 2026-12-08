@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let preferredTab=Number(new URLSearchParams(location.search).get('tab'));
-let watch=null,socket=null,history=[],lastSnapshot=null,latest=null,pending=null,seq=0,digits=[],lastCapture='',busy=false;
+let watch=null,socket=null,history=[],lastSnapshot=null,latest=null,pending=null,seq=0,digits=[],lastCapture='',busy=false,captureGeneration=0;
 const key='probear-audit-v1';
 let recentTicks=[];
 let wantsFeed=false,retryTimer=null,retryCount=0,lastPingAt=0,pingId=0,pingPending=null;
@@ -24,26 +24,26 @@ async function resolveTab(){
  if(result.id===null)throw Error(result.tabs.length?'Mais de uma aba Bear Bot aberta. Selecione a aba desejada.':'Abra o Bear Bot Pro e faça login.');
  return result.id;
 }
-$('bearTab').onchange=()=>{ProBearLab.invalidate('Aba observada alterada');preferredTab=Number($('bearTab').value);lastSnapshot=null;lastCapture='';capture();};
+$('bearTab').onchange=()=>{captureGeneration++;ProBearLab.invalidate('Aba observada alterada');preferredTab=Number($('bearTab').value);lastSnapshot=null;lastCapture='';capture();};
 async function capture(){
- if(busy)return;busy=true;
+ if(busy)return;busy=true;const generation=captureGeneration;
  try{
-  const tab=await resolveTab();
-  const snap=await ProBearRecovery.read(chrome,tab,ProBearTabs.isBear);
+  const tab=await resolveTab();if(generation!==captureGeneration)return;
+  const snap=await ProBearRecovery.read(chrome,tab,ProBearTabs.isBear);if(generation!==captureGeneration)return;
   if(!snap)throw Error('Sem resposta do leitor. Recarregue a página Bear Bot.');
   if(snap.version===null&&snap.score===null&&snap.buttons.length===0)throw Error('Abra o módulo Ultra ou Differ na aba selecionada.');
-  lastSnapshot=snap;lastObserverAt=Date.parse(snap.observedAt);if(checkContext(snap))ProBearLab.observe(snap,latest,recentTicks);show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
+  lastSnapshot=snap;lastObserverAt=Date.parse(snap.observedAt);if(checkContext(snap)&&watch)ProBearLab.observe(snap,latest,recentTicks);show('observerStatus','Leitura recebida às '+new Date(snap.observedAt).toLocaleTimeString()+' • dados heurísticos');
   const target=$('observed');target.replaceChildren();
   for(const [k,v] of Object.entries(snap)){if(['observedAt','visionDiagnostic','visionQuality','quotes','visualSelection','metricCandidates'].includes(k))continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=({pressure:'Pressão de Perdedores',pattern:'Força do Padrão A→B',virtualLoss:'Progresso Loss Virtual',cross:'Sincronia Cross-Market'})[k]||k;dd.textContent=['pressure','pattern','virtualLoss','cross'].includes(k)?ProBear.metricDisplayText(snap.metricCandidates?.[k],v):v===null?(snap.visualSelection?.[k]!=null?String(snap.visualSelection[k])+' (candidato CSS)':'Não identificado'):Array.isArray(v)?v.map(b=>b.label+(b.disabled?' (inativo)':'')).join(', ')||'Nenhum':typeof v==='object'?JSON.stringify(v):String(v);target.append(dt,dd);}
   show('visionQuality',snap.visionQuality?'Vision: '+snap.visionQuality.identified+'/'+snap.visionQuality.total+' confirmados pelo leitor • '+(snap.visionQuality.visualCandidates||0)+' CSS • '+(snap.visionQuality.metricCandidates||0)+' percentuais candidatos':'Vision: leitor anterior; recarregue Bear Bot');
   const quoteBox=$('marketQuotes');quoteBox.replaceChildren();for(const [symbol,quote] of Object.entries(snap.quotes||{})){const x=document.createElement('span');x.textContent=symbol+' · '+(quote??'—');quoteBox.append(x);}
   show('visionDetailsText',JSON.stringify(snap.visionDiagnostic||{status:'Leitor anterior ou sem diagnóstico'},null,2));
   const fingerprint=JSON.stringify({tab,...snap,observedAt:undefined,visionDiagnostic:undefined});if(fingerprint!==lastCapture){lastCapture=fingerprint;add({type:'bear_snapshot',data:snap});}
- }catch(e){ProBearLab.invalidate('Observer indisponível');clearObserver(String(e.message||e));}finally{busy=false;}
+ }catch(e){if(generation!==captureGeneration)return;ProBearLab.invalidate('Observer indisponível');clearObserver(String(e.message||e));}finally{busy=false;}
 }
 $('capture').onclick=capture;
 $('visionExport').onclick=()=>{const data=history.filter(e=>e.type==='bear_snapshot'&&e.data?.visionDiagnostic).slice(-100).map(e=>({at:e.at,version:e.data.version,quality:e.data.visionQuality,diagnostic:e.data.visionDiagnostic}));const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='probear-vision.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
-$('watch').onclick=()=>{if(watch){ProBearLab.invalidate('Observer pausado');clearInterval(watch);watch=null;show('watch','Iniciar observação (1s)');show('observerStatus','Observação parada — última leitura histórica');}else{capture();watch=setInterval(capture,1000);show('watch','Parar observação');}};
+$('watch').onclick=()=>{if(watch){captureGeneration++;ProBearLab.invalidate('Observer pausado');clearInterval(watch);watch=null;show('watch','Iniciar observação (1s)');show('observerStatus','Observação parada — última leitura histórica');}else{capture();watch=setInterval(capture,1000);show('watch','Parar observação');}};
 function resetFeed(){ProBearLab.invalidate('Feed interrompido ou alterado');recentTicks=[];latest=null;digits=[];show('tick','Sem dados');$('digits').replaceChildren();if(pending){add({type:'paper_cancelled',reason:'feed interrupted',data:pending});pending=null;show('paperStatus','Observação cancelada por interrupção.');}}
 function closeSocket(){const old=socket;socket=null;feedOpenedAt=0;lastTickAt=0;lastPingAt=0;pingPending=null;if(old)try{old.close();}catch{}resetFeed();}
 function disconnect(reason='manual'){wantsFeed=false;if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null;}closeSocket();show('feedStatus','Desconectado');feedEvent(reason);}
