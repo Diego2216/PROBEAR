@@ -30,7 +30,7 @@ function observe(s,t,recent){
  show('labSync','Cotação '+Number(m.quote).toFixed(m.precision)+' localizada; diferença de recepção '+Math.abs(m.receivedAt-Date.parse(s.observedAt))+' ms (não é latência)');
  if(t.seq<=lastSeq)return;
  if(ProBearShadow.stats(events,session).total>=config.limit){stop('Limite atingido');return;}
- lastSeq=t.seq;pending={entry:{...t},config,snapshot:s,matched:{symbol:m.symbol,quote:m.quote,epoch:m.epoch,receivedAt:m.receivedAt},selected:d.selected,reason:d.reason};
+ lastSeq=t.seq;pending={entry:{...t},config,snapshot:s,matched:{symbol:m.symbol,quote:m.quote,epoch:m.epoch,receivedAt:m.receivedAt,seq:m.seq,precision:m.precision},timing:{decisionAt:now,observerAt:Date.parse(s.observedAt),tickAgeMs:now-t.receivedAt,observerAgeMs:now-Date.parse(s.observedAt)},selected:d.selected,reason:d.reason};
  record({type:'sample',...pending});show('labDecision',(d.selected?'SELECIONADA VIRTUALMENTE':'NÃO SELECIONADA')+' — '+d.reason);
 }
 function tick(t){if(mode!=='running'||!pending)return;if(Date.now()-pending.entry.receivedAt>10000){cancel('Amostra expirada');return;}const result=ProBearShadow.settle(pending,t,ProBear.outcome);if(result===null)return;const p=pending;pending=null;record({type:'resolved',selected:p.selected,reason:p.reason,config:p.config,entry:p.entry,exit:t,result});show('labDecision','Amostra resolvida: '+result+' • '+(p.selected?'selecionada':'referência'));if(ProBearShadow.stats(events,session).total>=config.limit)stop('Limite atingido');}
