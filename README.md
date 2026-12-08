@@ -1,4 +1,4 @@
-# PROBEAR Bridge 0.1.0
+# PROBEAR Bridge 0.1.1
 
 Observer + paper trading research MVP. Chrome/Opera GX. Local-only; no financial execution.
 
@@ -12,7 +12,7 @@ Observer + paper trading research MVP. Chrome/Opera GX. Local-only; no financial
 7. Export JSON for review; clear local history when needed.
 
 ## Restrictions
-No account tokens, credentials, private API access, cookie reads, DOM clicks or orders. The extension only reads visible allowlisted labels on bearbotpro.com.br and public market data. Obtain authorization under Bear Bot's terms before use. DOM extraction is heuristic and may need calibration on the actual authenticated page; unknown values stay null. Browser throttling can cause missed ticks; samples are not a complete market record. A paper result is not proof of predictive advantage.
+No embedded or persisted credentials, cookie reads, DOM clicks or orders. Optional one-shot authenticated GET to the official Deriv Options accounts endpoint: enter a fresh private PAT locally, only DEMO active accounts are displayed. No authenticated trading WebSocket, OTP, or POST is used. The API requires trade scope for this GET; the extension itself never submits trades. The extension only reads visible allowlisted labels on bearbotpro.com.br and public market data. Obtain authorization under Bear Bot's terms before use. DOM extraction is heuristic and may need calibration on the actual authenticated page; unknown values stay null. Browser throttling can cause missed ticks; samples are not a complete market record. A paper result is not proof of predictive advantage.
 
 ## Tests
 node --test tests/core.test.cjs
@@ -20,3 +20,6 @@ node --check extension/dashboard.js
 node --check extension/observer.js
 
 See docs/HOMOLOGACAO.md. Public endpoint: https://developers.deriv.com/docs/options/ws-public/
+
+## DEMO lookup (0.1.1)
+Open panel 05 and enter a newly issued PAT privately. Do not paste it in chat or GitHub. The input clears immediately; no token is stored or exported. Results are a snapshot, not a live authenticated session. Run `node --test tests/demo-account.test.cjs`.

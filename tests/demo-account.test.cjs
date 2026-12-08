@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{demoAccounts,lookup}=require('../extension/demo-account.js');
+test('only explicit active demos, no identifiers beyond suffix',()=>assert.deepEqual(demoAccounts({data:[{account_type:'real',status:'active',account_id:'REAL1234',balance:100,currency:'USD'},{account_type:'demo',status:'active',account_id:'DOT1234',balance:'10000',currency:'USD'},{account_type:'demo',status:'inactive',account_id:'DOT9876'},{account_id:'VRT1234',status:'active'}]}),[{maskedId:'••••1234',balance:10000,currency:'USD'}]));
+test('unknown format fails closed',()=>assert.throws(()=>demoAccounts({data:{accounts:[]}})));
+test('missing balance remains null',()=>assert.equal(demoAccounts({data:[{account_type:'demo',status:'active',account_id:'DOT1234',balance:null}]} )[0].balance,null));
+test('GET only, no redirect, official host',async()=>{await lookup('pat_test',async(url,opts)=>{assert.equal(url,'https://api.derivws.com/trading/v1/options/accounts');assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');assert.equal(opts.headers.Authorization,'Bearer pat_test');assert.equal(opts.headers['Deriv-App-ID'],'35aRJAryVAXqX2nZbIJ1J');return {ok:true,json:async()=>({data:[]})};});});
+test('403 is reported',async()=>assert.rejects(()=>lookup('pat_test',async()=>({ok:false,status:403})),/403/));
