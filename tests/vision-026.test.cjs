@@ -1,0 +1,9 @@
+const test=require('node:test'),assert=require('node:assert/strict'),v=require('../extension/core.js');
+test('bounded retry delays',()=>{assert.equal(v.retryDelay(1,0),1000);assert.equal(v.retryDelay(5,1),16250);assert.equal(v.retryDelay(6,0),null);assert.equal(v.retryDelay(0,0),null);});
+test('CSS divergence including zero',()=>assert.deepEqual(v.contextDifference({visualSelection:{market:'R_75',strategy:'under',barrier:0}},{symbol:'R_100',kind:'over',barrier:2}),['market','strategy','barrier']));
+test('matching CSS remains inference',()=>assert.deepEqual(v.contextDifference({visualSelection:{market:'R_75',strategy:'under',barrier:0}},{symbol:'R_75',kind:'under',barrier:0}),[]));
+test('unknown values are not mismatch',()=>assert.deepEqual(v.contextDifference({market:null},{symbol:'R_75'}),[]));
+test('confirmed values take precedence',()=>assert.deepEqual(v.contextDifference({market:'R_100',visualSelection:{market:'R_75'}},{symbol:'R_100'}),[]));
+test('pong correlated',()=>{assert.equal(v.isPong({msg_type:'ping',ping:'pong',req_id:3},3),true);assert.equal(v.isPong({msg_type:'ping',ping:'pong',req_id:2},3),false);assert.equal(v.isPong({msg_type:'tick',ping:'pong',req_id:3},3),false);});
+test('local metrics export numbers only',()=>{const n={tagName:'SPAN',innerText:'Pressão de Perdedores tooltip 93%',textContent:'Pressão de Perdedores tooltip 93%',getClientRects:()=>[1]};const x=v.metricNeighborhood({querySelectorAll:()=>[n],contains:e=>e===n},'pressao de perdedores');assert.equal(x.labelNodes,1);assert.deepEqual(x.evidence[0].percentages,[93]);assert.ok(!JSON.stringify(x).includes('tooltip'));});
+test('hidden labels not used as evidence',()=>{const n={tagName:'SPAN',innerText:'',textContent:'Pressão de Perdedores 93%',getClientRects:()=>[]};const x=v.metricNeighborhood({querySelectorAll:()=>[n],contains:e=>e===n},'pressao de perdedores');assert.equal(x.rawLabelNodes,1);assert.equal(x.evidence.length,0);});
