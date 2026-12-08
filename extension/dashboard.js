@@ -88,12 +88,15 @@ $('clear').onclick=()=>{if(confirm('Excluir o histórico local?')){pending=null;
 
 $('replayFile').addEventListener('change',async()=>{
  const file=$('replayFile').files?.[0];if(!file)return;
- $('replayFile').disabled=true;show('replayResult','Validando arquivo local...');
+ $('replayFile').disabled=true;show('replayResult','Validando arquivo local...');show('reviewResult','Validando...');
  try{
   if(file.size>64*1024*1024)throw Error('Arquivo acima de 64 MiB');
   const data=JSON.parse(await file.text());
   const result=ProBearIntelligence.offlineReplay(data,ProBear,ProBearShadow);
   show('replayResult',JSON.stringify(result,null,2));
- }catch{show('replayResult','Arquivo inválido, acima do limite ou incompatível. Use um JSON exportado pelo Shadow.');}
+  show('reviewResult',JSON.stringify(ProBearReview.review(data,ProBear,ProBearShadow,ProBearIntelligence),null,2));
+ }catch{show('replayResult','Arquivo inválido, acima do limite ou incompatível. Use um JSON exportado pelo Shadow.');show('reviewResult','Análise indisponível.');}
  finally{$('replayFile').value='';$('replayFile').disabled=false;}
 });
+
+$('mockCheck').onclick=()=>show('mockResult',JSON.stringify(ProBearReview.selfCheck(),null,2));
