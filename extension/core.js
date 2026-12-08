@@ -136,6 +136,40 @@ function displayedRate(theoretical,deviationPP){
  return v>=0&&v<=100?v:null;
 }
 
+
+function metricTokens(text){
+ const s=vn(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ return s.replace(/[^\p{L}\p{N}%.,]+/gu,' ').trim();
+}
+function metricStructure(text,name){
+ const s=metricTokens(text);
+ const compact=x=>x.replace(/[^\p{L}]/gu,'');
+ const p=[...s.matchAll(/(?<![\d.,])(\d{1,3}(?:[.,]\d+)?)\s*%/g)];
+ if(p.length!==1)return null;
+ const prefix=compact(s.slice(0,p[0].index)),suffix=compact(s.slice(p[0].index+p[0][0].length));
+ const expected=compact(name);
+ if(![expected,expected+'i',expected+'info',expected+'help'].includes(prefix)||suffix||/\d/.test(s.slice(0,p[0].index)))return null;
+ const value=number(p[0][1]);return value!==null&&value>=0&&value<=100?value:null;
+}
+function structuralMetric(panel,doc,name){
+ const elements=Array.from(panel.querySelectorAll?.('*')||[]).filter(visible).slice(0,3500);
+ const candidates=[], hints=[];
+ const compact=x=>fold(x).replace(/[^\p{L}]/gu,'');
+ const wanted=compact(name);
+ for(const e of elements){
+  if(/^(INPUT|TEXTAREA|SELECT|SCRIPT|STYLE|NOSCRIPT)$/.test(e.tagName))continue;
+  const raw=vtext(e);
+  if(raw.length>180||!compact(raw).includes(wanted))continue;
+  const value=metricStructure(raw,name);
+  if(value!==null){candidates.push(value);if(hints.length<6)hints.push({tag:e.tagName,value,source:'visible-text',...visualEvidence(e,doc)});}
+ }
+ return {nodeCount:elements.length,candidateCount:candidates.length,value:uniqueValue(candidates),ambiguous:new Set(candidates).size>1,evidence:hints};
+}
+function freshness(now,received,maxAge){
+ if(!Number.isFinite(now)||!Number.isFinite(received)||received<=0||received>now)return 'unknown';
+ return now-received>maxAge?'stale':'fresh';
+}
+
 function scopedVision(r,doc){
  const nodes=Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,h6,section,article,header,main,[role=heading],span,div,p,label,small,strong,b,button,[role=button],a,li,td,dt,dd')).filter(visible).slice(0,3500);
  const names=Object.values(fieldNames);
@@ -150,7 +184,7 @@ function scopedVision(r,doc){
  }
  // Nested duplicate heading elements are harmless if they identify the same panel.
  const panel=panels.length&&panels.every(e=>e===panels[0])?panels[0]:null;
- const diag={schema:3,panelFound:!!panel,headingCount:headings.length,panelCandidates:new Set(panels).size,fields:{},gate:{labelCount:0,state:null},selection:{}};
+ const diag={schema:4,panelFound:!!panel,headingCount:headings.length,panelCandidates:new Set(panels).size,fields:{},gate:{labelCount:0,state:null},selection:{}};
  const scoped=panel?nodes.filter(e=>panel.contains(e)):nodes;
  for(const [key,name] of Object.entries(fieldNames)){
   const labels=scoped.filter(e=>labelIs(vtext(e),name)||metricRow(vtext(e),name)!==null);
@@ -168,7 +202,10 @@ function scopedVision(r,doc){
   const value=uniqueValue(vals);
   if(panel&&value!==null)r[key]=value;
   else if(vals.length>0&&value===null)r[key]=null;
-  diag.fields[key]={labelCount:labels.length,candidateCount:vals.length,value:r[key]??null,unconfirmedCandidate:panel?null:value,evidence};
+  const structural=panel?structuralMetric(panel,doc,name):null;
+  if(structural?.ambiguous||(structural?.value!=null&&r[key]!=null&&r[key]!==structural.value))r[key]=null;
+  else if(panel&&r[key]==null&&structural?.value!=null&&vals.length===0)r[key]=structural.value;
+  diag.fields[key]={labelCount:labels.length,candidateCount:vals.length,value:r[key]??null,unconfirmedCandidate:panel?null:value,evidence,structural};
  }
  if(panel){
   const gates=[];
@@ -230,7 +267,10 @@ function scopedVision(r,doc){
  for(const [k,x] of Object.entries({strategy,barrier,market})){
   if(x.value!==null)r[k]=x.value;
   else if(x.semanticCount>1||x.groups>1)r[k]=null;
-  diag.selection[k]={...x,value:r[k]??null,visualCandidate:r.version==='Bear Bot Ultra 10.0'?visualCandidate(x.evidence,k):null};
+  const css=r.version==='Bear Bot Ultra 10.0'?visualCandidate(x.evidence,k):null;
+  const conflict=r[k]!=null&&css!=null&&r[k]!==css;
+  if(conflict)r[k]=null;
+  diag.selection[k]={...x,value:r[k]??null,visualCandidate:conflict?null:css,conflict};
  }
  const keys=['market','strategy','barrier','pressure','pattern','virtualLoss','cross','classification','entryGate'];
  r.visionQuality={identified:keys.filter(k=>r[k]!==null&&r[k]!==undefined).length,total:keys.length};
@@ -240,6 +280,6 @@ function scopedVision(r,doc){
  r.visionDiagnostic=diag;return r;
 }
 
-const api={extract,digit,outcome,visibleAnalysis,enrichDOM,percentAfterLabel,panelGate,uniqueValue,fold,safeStyle,visualCandidate,metricRow,displayedRate};
+const api={extract,digit,outcome,visibleAnalysis,enrichDOM,percentAfterLabel,panelGate,uniqueValue,fold,safeStyle,visualCandidate,metricRow,displayedRate,metricStructure,structuralMetric,freshness};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ProBear=api;
 })(globalThis);
