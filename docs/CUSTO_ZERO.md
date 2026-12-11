@@ -28,3 +28,12 @@ Diretriz ativa a partir desta entrega: trabalhar incrementalmente, priorizar ver
 6. Avaliar infraestrutura gratuita somente quando houver necessidade demonstrada.
 
 Nenhum custo adicional autorizado, nenhuma alteração da versão 0.5.2 ou dos arquivos operacionais da extensão. Não foram provisionados Render, Cloudflare, Actions ou API paga.
+
+### Rodada FAST TRACK — diagnóstico e gate local
+
+- `node tools/diagnose-local.cjs`: relatório JSON de oito verificações estáticas (Manifest V3, permissões, hosts, permissões opcionais, scripts locais, IDs únicos, workflows na árvore local, inventário regular), com hashes SHA-256 dos arquivos da extensão.
+- O verificador local passou a exigir sucesso desse diagnóstico antes dos testes nativos; o empacotador existente herda o bloqueio via verificador.
+- 8/8 novos testes nativos passaram em Node.js v22.16.0 com diretórios sintéticos temporários, sem dependências ou rede. Os blobs no GitHub dos dois arquivos novos foram comparados aos hashes Git dos arquivos testados e coincidem.
+- 8/8 verificações equivalentes da estrutura real foram conferidas via leitura da árvore main, manifesto e dashboard do GitHub: 19 arquivos na extensão, 86 IDs distintos, nenhuma pasta .github na raiz consultada. Isso não comprova configurações de faturamento, outras branches, nem segurança operacional.
+- A execução nativa integral do repositório, incluindo o novo gate e empacotamento, não foi realizada: a cópia completa do repositório não estava disponível no ambiente local. Os 150 testes anteriores continuam com evidência de harness isolado, e os oito testes do laboratório anterior não devem ser somados como uma suíte independente de regressão integral.
+- Nenhuma alteração na extensão 0.5.2, nenhuma hospedagem, workflow ou serviço pago criado. Próxima fila: fixtures DOM sintéticas, homologação local do laboratório e relatório consolidado.
