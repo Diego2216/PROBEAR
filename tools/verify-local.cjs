@@ -21,6 +21,9 @@ function run(args){
 function main(){
  if(Number(process.versions.node.split('.')[0])<22)throw Error('Node.js 22+ required; no automatic installation.');
  if(!tests.length||!files.length)throw Error('Test or extension files missing.');
+ const report=require('./diagnose-local.cjs').inspect(root);
+ if(report.passed!==report.total)throw Error('Static diagnostic failed: '+report.checks.filter(x=>!x.ok).map(x=>x.name).join(', '));
+ console.log('Static diagnostic: '+report.passed+'/'+report.total);
  const manifest=JSON.parse(fs.readFileSync(path.join(ext,'manifest.json'),'utf8'));
  const html=fs.readFileSync(path.join(ext,'dashboard.html'),'utf8');
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
