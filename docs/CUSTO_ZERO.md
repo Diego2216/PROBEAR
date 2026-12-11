@@ -8,3 +8,23 @@
 - Se algum limite não puder ser verificado ou garantido, não iniciar o recurso. Não desativar workflows de outros projetos ou alterar configurações gerais da conta sem autorização.
 - O custo zero refere-se a novas despesas do projeto, não à assinatura ChatGPT ou a energia/conexão já existentes.
 - Escopo funcional da extensão permanece observacional, sem Action ou envio de ordens. Nenhuma alteração no motor ou na versão nesta entrega.
+
+## FAST TRACK — ZERO COST
+
+Diretriz ativa a partir desta entrega: trabalhar incrementalmente, priorizar verificações offline, registrar commits pequenos, não iniciar novos serviços ou workflows, não contratar recursos e preservar o escopo observacional. Não equivale a uma tarefa agendada nem execução contínua do ChatGPT.
+
+### Ferramentas entregues
+- `tools/test-lab.html`: abrir localmente no navegador, sem servidor, credencial ou instalação. CSP bloqueia conexões externas. O botão executa oito verificações sintéticas de apresentação e integridade, com status PASS/FAIL. Os oito casos passaram no harness JS isolado; a abertura do HTML no Opera ainda precisa ser conferida. Não reproduz o DOM completo do Bear e não envia ordens.
+- `tests/test-lab-offline.test.cjs`: integra o laboratório ao conjunto de testes existentes.
+- `node tools/verify-local.cjs`: verificação nativa offline, caso Node.js 22+ já esteja instalado.
+- `node tools/package-local.cjs`: executa o verificador antes de copiar a extensão para `dist/PROBEAR-<versão>/extension/`, escreve checksums SHA-256 e bloqueia publicação local se houver falha de verificação ou destino existente. Não cria ZIP, não faz upload e não instala a extensão. A sintaxe foi conferida; o ciclo completo de empacotamento nativo permanece pendente. Pasta dist ignorada no Git.
+
+### Fila restante
+1. Validar a execução nativa de todas as suítes e do empacotador.
+2. Ampliar o laboratório com fixtures DOM da interface, exclusivamente sintéticas e sem acesso real a contas.
+3. Testar layout e estados em navegador local, sem serviços externos.
+4. Consolidar relatórios e diagnósticos sem transmitir dados privados.
+5. Homologar a extensão no Opera GX em escopo observacional.
+6. Avaliar infraestrutura gratuita somente quando houver necessidade demonstrada.
+
+Nenhum custo adicional autorizado, nenhuma alteração da versão 0.5.2 ou dos arquivos operacionais da extensão. Não foram provisionados Render, Cloudflare, Actions ou API paga.
