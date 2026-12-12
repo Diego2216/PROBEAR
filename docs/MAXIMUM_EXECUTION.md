@@ -34,3 +34,10 @@ Referência: docs/CUSTO_ZERO.md. A aprovação de cada item depende de evidênci
 - O verificador de pacote e sua suíte têm oito testes nativos aprovados em fixtures temporárias. Hashes Git dos arquivos publicados coincidem com os arquivos testados. Total desta rodada: 14/14 testes nativos (6 existentes revalidados + 8 novos).
 - Integridade é relativa ao inventário local; não equivale a assinatura, autenticidade ou homologação. O pacote real ainda não foi gerado nem verificado. A execução integral das suítes permanece pendente pela ausência da cópia completa local.
 - Nenhuma alteração em extension/, nenhuma nova despesa, workflow ou serviço provisionado. Homologação de navegador permanece pendente no ambiente autorizado.
+
+## Rodada — empacotamento com verificação de integridade
+
+- O empacotador local compara o inventário SHA-256 da extensão antes e depois do verificador e antes da publicação local, verifica os arquivos copiados em uma pasta temporária com check-package.cjs e preserva pacotes existentes. Falhas impedem a publicação.
+- Seis novos testes de integração em Node.js 22.16.0 passaram (6/6) com diretórios temporários fictícios e subprocessos reais de verificação controlada: sucesso, falha, alteração de arquivo, arquivo novo, destino existente e estrutura inesperada. Os hashes Git dos arquivos publicados e do verificador de integridade usado coincidem com os arquivos testados.
+- Os cenários não executam a suíte completa da extensão nem homologam o pacote real; o subprocesso de teste usa scripts fictícios. O empacotador não oferece assinatura/autenticidade e não foi testado contra alterações concorrentes adversariais.
+- Não havia cópia completa do repositório no ambiente local. Homologação nativa integral e navegador permanecem pendentes. Nenhum arquivo extension/ alterado; nenhuma despesa adicional contratada nem workflow criado.
