@@ -26,3 +26,11 @@ Referência: docs/CUSTO_ZERO.md. A aprovação de cada item depende de evidênci
 - Relatório consolidado implementado em `tools/report-local.cjs`. Executar com Node.js 22+ existente: `node tools/report-local.cjs`. Distingue falha estática, processo não executado, erro e falha de testes; não transmite logs, credenciais ou dados de mercado. Não declara navegador homologado.
 - Seis testes de lógica do relatório passaram em harness JavaScript isolado com assert e processo simulado. Ainda não houve execução nativa integral do novo relatório.
 - Sem alteração de arquivos da extensão, contratação, novo workflow, deploy ou agendamento. Bloqueio do navegador e ausência de cópia local integral permanecem registrados.
+
+## Rodada de continuidade — validação nativa e integridade
+
+- Os arquivos existentes `tools/report-local.cjs` e `tests/report-local.test.cjs` foram copiados textualmente para ambiente local autorizado e tiveram seus hashes Git conferidos contra main. Os seis testes passaram agora em Node.js 22.16.0 nativo.
+- Novo `tools/check-package.cjs` verifica inventário, tamanhos, hashes SHA-256, versão do manifesto, arquivos ausentes/adicionais e links simbólicos de um pacote local. Uso: `node tools/check-package.cjs dist/PROBEAR-0.5.2`. Não altera arquivos, não instala, não envia dados.
+- O verificador de pacote e sua suíte têm oito testes nativos aprovados em fixtures temporárias. Hashes Git dos arquivos publicados coincidem com os arquivos testados. Total desta rodada: 14/14 testes nativos (6 existentes revalidados + 8 novos).
+- Integridade é relativa ao inventário local; não equivale a assinatura, autenticidade ou homologação. O pacote real ainda não foi gerado nem verificado. A execução integral das suítes permanece pendente pela ausência da cópia completa local.
+- Nenhuma alteração em extension/, nenhuma nova despesa, workflow ou serviço provisionado. Homologação de navegador permanece pendente no ambiente autorizado.
