@@ -20,3 +20,9 @@ Status: diretriz ativa. Escopo: desenvolvimento e qualidade de software observac
 6. Documentar regressões e preparar entrega estável somente após evidências.
 
 Referência: docs/CUSTO_ZERO.md. A aprovação de cada item depende de evidências, não de percentuais estimados.
+
+## Rodada de ativação
+- Protocolo registrado no GitHub.
+- Relatório consolidado implementado em `tools/report-local.cjs`. Executar com Node.js 22+ existente: `node tools/report-local.cjs`. Distingue falha estática, processo não executado, erro e falha de testes; não transmite logs, credenciais ou dados de mercado. Não declara navegador homologado.
+- Seis testes de lógica do relatório passaram em harness JavaScript isolado com assert e processo simulado. Ainda não houve execução nativa integral do novo relatório.
+- Sem alteração de arquivos da extensão, contratação, novo workflow, deploy ou agendamento. Bloqueio do navegador e ausência de cópia local integral permanecem registrados.
