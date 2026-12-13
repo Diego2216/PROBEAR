@@ -30,3 +30,13 @@ H08: a trava persistente até recarga pertence ao Shadow. O feed independente po
 - Não há comprovação de capacidade preditiva, vantagem financeira, ou integração autorizada de execução com Bear.
 - Escopo de release permanece observacional. Sem Action.
 - Custo adicional contratado nesta rodada: zero; nenhum Actions, Render ou Cloudflare provisionado.
+
+## Início formal da homologação — rodada 1
+
+Referência inspecionada: 25c53a36f5a9a9e26b70ca0d577c9347227a6928. Comparação com a release 0.5.2: 26 commits posteriores, 18 caminhos alterados, nenhum em extension/.
+
+Pré-verificação estática: 10/10 verificações positivas (manifesto 0.5.2, permissões esperadas, 86 IDs sem duplicidade, presença dos controles necessários, sintaxe de quatro scripts, chamada de invalidação ao pausar Observer, chamada de invalidação na interrupção do feed, latch de emergência do Shadow, chamada de parada do Multi-Market na emergência, cancelamento de retry na parada do feed independente). Trata-se de inspeção do código, não prova de funcionamento durante a execução. Os 168 testes isolados são evidência da rodada anterior, não foram reexecutados nesta rodada.
+
+A tentativa de listar as abas pela conexão do navegador retornou indisponibilidade do contexto de origem; não foi possível ler a instalação atual. H01–H10 permanecem NÃO TESTADOS no navegador (0/10). Nenhuma falha operacional foi inferida dessa indisponibilidade. Próxima evidência: captura atual do Opera GX mostrando versão instalada 0.5.2 e dashboard, com informações sensíveis ocultadas. H01 será avaliado primeiro, seguido da leitura observacional. Nenhuma ordem financeira ou credencial é necessária.
+
+Nenhum arquivo da extensão alterado, nenhum serviço contratado e nenhum workflow criado. A aprovação técnica parcial não constitui aceite de release estável.
