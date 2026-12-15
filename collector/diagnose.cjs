@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
-const suites=['collector-telemetry.test.cjs','collector-local-api.test.cjs','collector-sqlite.test.cjs','collector-integration.test.cjs','collector-visual-review.test.cjs'];
+const suites=['collector-telemetry.test.cjs','collector-local-api.test.cjs','collector-sqlite.test.cjs','collector-integration.test.cjs','collector-visual-review.test.cjs','collector-boundary.test.cjs'];
 function diagnose(root=path.resolve(__dirname,'..')){
  const checks=[];const check=(name,fn)=>{try{checks.push({name,ok:fn()===true});}catch{checks.push({name,ok:false});}};
  check('node22+',()=>Number(process.versions.node.split('.')[0])>=22);
