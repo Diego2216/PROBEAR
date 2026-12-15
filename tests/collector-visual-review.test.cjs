@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const R=require('../collector/visual-review.js'),T=require('../collector/telemetry.cjs');
+const t=1700000000000,s=()=>['0','100','','42','','',''];
+test('manual review is compatible with telemetry contract',()=>{const x=R.build(s(),t,true,t);assert.equal(x.source,'manual');assert.deepEqual(T.normalize(x,t).rows.map(r=>r.displayedScore),[0,100,null,42,null,null,null]);});
+test('review requires explicit confirmation',()=>assert.throws(()=>R.build(s(),t,false,t)));
+test('invalid or ambiguous score rejected',()=>{for(const v of ['O','01','1.2','101','-1',' 42','NaN']){const x=s();x[0]=v;assert.throws(()=>R.build(x,t,true,t));}});
+test('original capture timestamp cannot be stale or future',()=>{assert.throws(()=>R.build(s(),t-60001,true,t));assert.throws(()=>R.build(s(),t+1,true,t));assert.throws(()=>R.build(s(),NaN,true,t));});
+test('all seven fields required including explicit unknowns',()=>{const x=s();delete x[0];assert.throws(()=>R.build(x,t,true,t));assert.throws(()=>R.build([],t,true,t));});
+test('export contains no image or other metadata',()=>assert.deepEqual(Object.keys(R.build(s(),t,true,t)).sort(),['capturedAt','rows','schema','source']));
