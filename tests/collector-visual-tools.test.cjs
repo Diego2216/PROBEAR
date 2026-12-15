@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const V=require('../collector/visual-tools.js'),R=require('../collector/visual-review.js'),T=require('../collector/telemetry.cjs');
+const now=1700000000000,scores=['42','','','','','',''];
+test('historical review preserves declared original timestamp and is rejected by current ingestion',()=>{const a=V.historical(R,scores,now-86400000,true,now);assert.equal(a.scope,'historical-only');assert.equal(a.capturedAt,now-86400000);assert.equal(a.reviewedAt,now);assert.equal(a.rows[0].displayedScore,42);assert.throws(()=>T.normalize(a,now));});
+test('historical review rejects future, over 30 days and unconfirmed captures',()=>{assert.throws(()=>V.historical(R,scores,now+1,true,now));assert.throws(()=>V.historical(R,scores,now-30*86400000-1,true,now));assert.throws(()=>V.historical(R,scores,now,false,now));});
+test('historical envelope contains no image metadata or live marker',()=>assert.deepEqual(Object.keys(V.historical(R,scores,now,true,now)).sort(),['archiveSchema','capturedAt','reviewedAt','rows','scope','source']));
+test('crop coordinates and dimensions bounded',()=>{assert.deepEqual(V.rectangle(2,3,10,20,100,100),{x:2,y:3,width:10,height:20});for(const args of [[-1,0,10,10,100,100],[95,0,10,10,100,100],[0,0,1201,10,2000,100],[0,0,1,401,100,500],[0,0,1,1,5000,5000],[0.5,0,1,1,10,10]])assert.throws(()=>V.rectangle(...args));});
+test('PGM bytes include exact dimensions, grayscale and transparency on white',()=>{const b=V.pgm(new Uint8ClampedArray([0,0,0,255,255,0,0,255,0,0,0,0]),3,1);assert.deepEqual(Buffer.from(b),Buffer.concat([Buffer.from('P5\n3 1\n255\n'),Buffer.from([0,76,255])]));});
+test('PGM rejects invalid pixels and oversize',()=>{assert.throws(()=>V.pgm(new Uint8ClampedArray(3),1,1));assert.throws(()=>V.pgm(new Uint8ClampedArray(0),1201,1));});
