@@ -1,0 +1,16 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {parseCandidate,recognizeCrop}=require('../collector/ocr-candidate.cjs'),{importLocal,readBounded}=require('../collector/import-local.cjs'),{symbols}=require('../collector/telemetry.cjs');
+const header='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext';
+const word=(v,c='95')=>'5\t1\t1\t1\t1\t1\t10\t10\t30\t20\t'+c+'\t'+v;
+const t=1700000000000;
+function fixture(fn){const d=fs.mkdtempSync(path.join(os.tmpdir(),'probear-offline-'));try{return fn(d);}finally{fs.rmSync(d,{recursive:true,force:true});}}
+test('single unambiguous OCR candidate requires review',()=>assert.deepEqual(parseCandidate(header+'\n'+word('42')),{candidate:42,confidence:95,requiresReview:true}));
+test('OCR rejects low confidence, ambiguous, multiple and out-of-range words',()=>{for(const x of [word('42','84.9'),word('O'),word('01'),word('101'),word('42','101'),word('42')+'\n'+word('55'),'bad'])assert.equal(parseCandidate(header+'\n'+x),null);});
+test('OCR rejects arbitrary formats before launching engine',()=>fixture(d=>{const f=path.join(d,'invalid.pgm');fs.writeFileSync(f,'not a PGM');assert.throws(()=>recognizeCrop(f,{engine:'missing-test-engine'}),/bounded PGM/);}));
+test('OCR rejects inconsistent crop size',()=>fixture(d=>{const f=path.join(d,'invalid.pgm');fs.writeFileSync(f,'P5\n10 10\n255\n0');assert.throws(()=>recognizeCrop(f),/bounded PGM/);}));
+test('OCR unavailable fails closed for valid crop',()=>fixture(d=>{const f=path.join(d,'valid.pgm');fs.writeFileSync(f,Buffer.concat([Buffer.from('P5\n10 10\n255\n'),Buffer.alloc(100,255)]));assert.throws(()=>recognizeCrop(f,{engine:path.join(d,'missing')}),/unavailable/);}));
+test('bounded importer rejects oversized and malformed JSON',()=>fixture(d=>{const f=path.join(d,'bad.json');fs.writeFileSync(f,' '.repeat(8193));assert.throws(()=>readBounded(f));fs.writeFileSync(f,'{');assert.throws(()=>readBounded(f));}));
+test('local import persists reviewed JSON and rejects duplicates and stale inputs',()=>fixture(d=>{const input=path.join(d,'in.json'),db=path.join(d,'history.db');const sample={schema:1,source:'manual',capturedAt:t,rows:symbols.map(symbol=>({symbol,displayedScore:null}))};fs.writeFileSync(input,JSON.stringify(sample));assert.equal(importLocal(input,db,t).stored,1);assert.throws(()=>importLocal(input,db,t));assert.throws(()=>importLocal(input,db,t+60001));if(process.platform!=='win32')assert.equal(fs.statSync(db).mode&0o077,0);}));
+test('invalid input creates no database',()=>fixture(d=>{const f=path.join(d,'bad.json'),db=path.join(d,'new.db');fs.writeFileSync(f,'{}');assert.throws(()=>importLocal(f,db,t));assert.equal(fs.existsSync(db),false);}));
+test('POSIX public directory rejected', {skip:process.platform==='win32'},()=>fixture(d=>{const input=path.join(d,'in.json'),publicDir=path.join(d,'public');fs.mkdirSync(publicDir,{mode:0o755});fs.chmodSync(publicDir,0o755);fs.writeFileSync(input,JSON.stringify({schema:1,source:'manual',capturedAt:t,rows:symbols.map(symbol=>({symbol,displayedScore:null}))}));assert.throws(()=>importLocal(input,path.join(publicDir,'new.db'),t),/private database directory/);}));
